@@ -24,7 +24,7 @@ The role attributions above are as stated by the owner. Claude Code did not obse
   The link and dates were checked: they appear nowhere else in this log or the README. The rest of the request is preserved as supplied. It still names the role applied for.
 
 - No credentials were present in the material used for this log.
-- Claude Code messages were counted from the conversation: the six messages below, plus the log pass (entry 7), the correction pass (entry 8), the Codex-material pass (entry 9), the disclosure closeout (entry 10), the final cleanup addendum (entry 11), and the three Playwright-related messages (entries 12 to 14).
+- Claude Code messages were counted from the conversation: the six messages below, plus the log pass (entry 7), the correction pass (entry 8), the Codex-material pass (entry 9), the disclosure closeout (entry 10), the final cleanup addendum (entry 11), the three Playwright-related messages (entries 12 to 14), and the row-action alignment message (entry 15).
 
 ## Codex entries
 
@@ -399,6 +399,20 @@ The Codex wording below is quoted exactly as supplied by the owner. Only the pla
 
 **Adopted / changed / verified:** the focus gap from entry 13 was fixed as reported. These are Claude Code's own reported results; the material supplied to this log does not record the owner independently repeating them.
 
+### 15. Row-action button alignment
+
+**Prompt (exact):**
+
+> Make a CSS-only change so Start order and Complete order share a minimum width and centered labels. Scope it to `.row-action`. Check that the labels fit, keyboard focus is still visible, and at 390 px the table scrolls within its own region while the page stays fixed horizontally. Report the file changed and what you actually checked. Leave dependencies and Git unchanged.
+
+**Output excerpt (verbatim):**
+
+> `.row-action` now has `min-width: 9rem` and `text-align: center`, so Start order and Complete order are the same width. The change is CSS-only, in `client/src/style.css`.
+
+**What Claude Code checked and reported** (Chromium, synthetic data): both the Start order and Complete order buttons measured 144 px wide at desktop and phone (390 px) widths, with centered, single-line labels that fit. Keyboard focus stayed visible on both buttons. At 390 px the document stayed at the viewport width with no sideways page scroll, and the table region scrolled within itself by keyboard. It also ran Prettier's check on the stylesheet, which passed. It did not run lint, typecheck, the backend suite, or the production build.
+
+**Adopted / changed / verified:** the change was a single `.row-action` rule in the stylesheet. These are Claude Code's own reported results; the material supplied to this log does not record the owner independently repeating them. The pending "Updating…" label state was not checked.
+
 ## Remaining evidence gaps
 
 - The relevant Codex excerpts are included (one planning excerpt in C1, one source-review excerpt in C2). The full Codex replies are not, so the review findings in the entries are the owner's summary, not Codex's own text. The reply to the C1 request (its distillation of the three reference projects and the first Claude Code prompt) is also missing.
@@ -407,5 +421,5 @@ The Codex wording below is quoted exactly as supplied by the owner. Only the pla
 - Claude Code's Playwright Chromium results (entries 12 to 14) are its own reports. The Playwright scripts and test artifacts are not in the repository or this log, so they cannot be re-run from here.
 - Unverified: screen-reader behavior, browsers other than Chromium, mouse use after the focus changes, and the UI's 409 row-error flow.
 - The 56 backend tests (5 unit, 51 integration) are the earlier baseline. The backend suite and production build were not re-run for the later UI fixes.
-- The documentation pass that added entries 12 to 14 is not itself logged.
+- The documentation passes that added entries 12 to 15 are not themselves logged.
 - Claude Code's test, verify, and smoke-check results are its own reports; they were not independently re-run for this log.

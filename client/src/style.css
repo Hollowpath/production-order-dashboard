@@ -312,6 +312,12 @@ tbody tr:last-child > * {
   min-width: 11rem;
 }
 
+/* Start order and Complete order share one width so the column reads as a single control. */
+.row-action {
+  min-width: 9rem;
+  text-align: center;
+}
+
 .row-error {
   margin: 0.4rem 0 0;
   color: var(--error);
