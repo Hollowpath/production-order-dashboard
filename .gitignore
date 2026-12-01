@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+local-data/
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.log
+.env
+.env.*
+!.env.example
+.vscode/
+.idea/
+*.tsbuildinfo
+.DS_Store
