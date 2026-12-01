@@ -226,6 +226,8 @@ button:disabled {
 }
 
 .table-scroll {
+  /* Containing block for the absolutely positioned .sr-only labels, so they cannot widen the page. */
+  position: relative;
   overflow-x: auto;
   background: var(--surface);
   border: 1px solid var(--text);
@@ -253,6 +255,11 @@ thead th {
   color: var(--muted);
   border-bottom: 1px solid var(--text);
   white-space: nowrap;
+}
+
+/* Rows are only focused programmatically; keep the ring inside the scroll region. */
+tbody tr:focus-visible {
+  outline-offset: -3px;
 }
 
 tbody tr:last-child > * {

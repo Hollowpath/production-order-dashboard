@@ -113,7 +113,16 @@ The interface follows Dieter Rams's emphasis on usefulness and clarity ("as litt
 
 ## Testing
 
-**Automated (reported by Claude Code).** `npm run verify` runs the format check, lint, typecheck, backend tests, and production build. Claude Code reported it passing after the final code change, with 56 backend tests in two files: **5 unit tests** (the create-order schema rejecting invalid quantities, and the order service rejecting a skipped transition against a fake repository with no write) and **51 integration tests** (the HTTP API through Supertest against a fresh in-memory SQLite database per test; one test uses a temporary file to show persistence across reopening). The integration tests cover creation, validation failures, allowed and rejected transitions, 404, pagination and ordering, the safe 500 response, database constraints, and seed determinism. Claude Code also ran HTTP smoke checks through the Vite proxy against an isolated database. These results come from Claude Code's own run, not from independent re-execution.
+**Automated (reported by Claude Code).** `npm run verify` runs the format check, lint, typecheck, backend tests, and production build. Claude Code reported it passing with 56 backend tests in two files, as the earlier baseline before the later UI-only fixes (the backend suite and the production build were not re-run for those fixes; see the Chromium checks below for what was): **5 unit tests** (the create-order schema rejecting invalid quantities, and the order service rejecting a skipped transition against a fake repository with no write) and **51 integration tests** (the HTTP API through Supertest against a fresh in-memory SQLite database per test; one test uses a temporary file to show persistence across reopening). The integration tests cover creation, validation failures, allowed and rejected transitions, 404, pagination and ordering, the safe 500 response, database constraints, and seed determinism. Claude Code also ran HTTP smoke checks through the Vite proxy against an isolated database. These results come from Claude Code's own run, not from independent re-execution.
+
+**Chromium checks (run and reported by Claude Code).** After the dashboard was built, Claude Code ran Playwright scripts against Chromium with a fresh synthetic database (the scripts are not part of this repository). It reported these results:
+
+- **Create and status flow (desktop):** submitting with Quantity blank showed the inline error, kept the product and date, and focused Quantity. Typing 5 created the order. Start order and Complete order then moved it to Completed, and it still showed Completed after a reload.
+- **390 px width:** form controls fit, and focus rings are visible. With Tab and Right Arrow the table region scrolls to reveal Due date and Action, and the document scroll width equals the viewport width (390) with zero page-level horizontal scroll. Before the fix the document was 654 px wide and the page scrolled sideways.
+- **Row-action focus:** with Tab and Enter, Start order moves focus to that row's Complete order button, and Complete order moves it to the row.
+- **Multi-page navigation and retry:** with 65 synthetic orders, Next and Previous move focus to the Orders heading on success. A failed Next or Previous keeps the current rows and range and moves focus to Try again. A second failure keeps focus on Try again, and a successful retry loads the intended page and focuses the heading. Focus the user moved elsewhere while a request was pending was preserved.
+
+After these UI fixes Claude Code reported the format check, lint, and typecheck passing. These are Claude Code's own reported results, not owner-observed.
 
 **Manual browser checks (performed by the project owner, synthetic data).** The owner observed:
 
@@ -127,11 +136,12 @@ The interface follows Dieter Rams's emphasis on usefulness and clarity ("as litt
 
 **Not verified:**
 
-- keyboard scrolling of the table region at narrow width;
-- the pagination "Try again" retry in a browser (Codex inspected it in source only);
-- screen-reader announcements for loading, empty, error, and success states;
-- the Previous/Next controls across more than one page of data, and the 409 row-error flow, were not reported as checked in a browser;
-- there are no automated client tests.
+- screen-reader behavior, including announcements for loading, empty, error, and success states;
+- browsers other than Chromium;
+- mouse use after the focus changes;
+- the 409 row-error flow in the UI;
+- the owner has not independently repeated the Chromium checks above;
+- there are no automated client tests in the repository.
 
 ## Scaling and Future Service Separation
 
@@ -151,7 +161,7 @@ SuDu AI aims to reduce manual work in operations. Today, planners can end up tra
 - No editing or deletion of orders, no status filtering, and no search.
 - No overdue highlighting or priority scoring.
 - Single-process SQLite; no multi-instance deployment story, and no deployment or hosting configuration.
-- No automated client tests; browser behavior was checked manually (see Testing), with the gaps listed there.
+- No automated client tests in the repository; browser behavior was checked manually by the owner and with ad hoc Playwright scripts run by Claude Code (see Testing), with the gaps listed there.
 - Vite serves on `localhost` while the API binds to `127.0.0.1`; the dev proxy targets `127.0.0.1`.
 
 ## AI Usage Log
@@ -159,7 +169,7 @@ SuDu AI aims to reduce manual work in operations. Today, planners can end up tra
 The full log is in [`docs/ai-usage-log.md`](docs/ai-usage-log.md). It quotes the exact prompts sent to Claude Code with short verbatim excerpts of its reports. It also quotes Codex's initial request (with three local paths, the assessment link, and the application dates redacted) and the relevant Codex excerpts. Codex's full replies were not supplied, so the rest of its role is recorded from the owner's summary. Codex reviewed the Claude Code reports and the files they described. Summary of who did what:
 
 - **Owner:** directed the work; declined a bundled smoke-test-and-cleanup command and asked for the steps to be run separately; performed the manual browser walkthrough with synthetic data (see Testing).
-- **Codex:** drafted the prompts and inspected the actual files. Its review found missing isolated unit tests, the Node engine mismatch, API loopback binding, the numeric quantity crash, and the failed-page retry targeting the last successful page, and it inspected the fixes. The pagination retry was inspected in source only.
-- **Claude Code:** implemented the code, tests, and documentation edits, and ran and reported the automated (`npm run verify`) and HTTP smoke checks. It had no browser access in this environment.
+- **Codex:** drafted the prompts and inspected the actual files. Its review found missing isolated unit tests, the Node engine mismatch, API loopback binding, the numeric quantity crash, and the failed-page retry targeting the last successful page, and it inspected the fixes. Codex inspected the pagination retry in source; Claude Code later exercised it in Chromium.
+- **Claude Code:** implemented the code, tests, and documentation edits, and ran and reported the automated (`npm run verify`) and HTTP smoke checks. It could not use the Chrome extension, but later ran Playwright Chromium checks and fixed the two UI issues and the Next/Previous focus issue they found.
 
-Remaining gaps, listed at the end of the log: the full Codex replies are missing, and the pagination retry has not been exercised in a browser. The owner verified numeric quantity in the browser.
+Remaining gaps, listed at the end of the log: the full Codex replies are missing, and screen-reader behavior, other browsers, mouse use after the focus changes, and the UI's 409 row-error flow are unverified. The owner verified numeric quantity in the browser.

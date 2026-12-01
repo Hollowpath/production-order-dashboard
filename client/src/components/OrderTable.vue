@@ -1,9 +1,48 @@
 <script setup lang="ts">
+import { nextTick, ref } from 'vue';
 import type { Order, OrderStatus } from '../api';
 import { formatDueDate, STATUS_LABELS } from '../format';
 import { useOrdersStore } from '../stores/orders';
 
 const store = useOrdersStore();
+
+const headingRef = ref<HTMLElement | null>(null);
+const tryAgainRef = ref<HTMLElement | null>(null);
+const tbodyRef = ref<HTMLElement | null>(null);
+
+/** True when focus was dropped (a focused control was disabled or removed) rather than moved by the user. */
+function focusWasDropped(within?: Element | null): boolean {
+  const active = document.activeElement;
+  return !active || active === document.body || (!!within && within.contains(active));
+}
+
+/**
+ * Keep keyboard focus predictable: return it to the row's action button, or to the row itself
+ * when the order has no further action.
+ */
+async function changeStatus(order: Order, target: OrderStatus) {
+  await store.changeStatus(order, target);
+  await nextTick();
+  const row = tbodyRef.value?.querySelector<HTMLElement>(`tr[data-order-id="${order.id}"]`);
+  if (!row || !focusWasDropped(row)) return;
+  (row.querySelector<HTMLElement>('button.row-action') ?? row).focus();
+}
+
+/**
+ * After a page request settles, restore focus only if it fell back to the page body (the clicked
+ * control was disabled while loading): to the Orders heading on success, or to Try again on failure.
+ * Focus the user has moved elsewhere is left alone.
+ */
+async function restoreFocusAfterLoad(request: Promise<boolean>) {
+  const loaded = await request;
+  await nextTick();
+  if (!focusWasDropped()) return;
+  (loaded ? headingRef.value : tryAgainRef.value)?.focus();
+}
+
+const retryLoad = () => restoreFocusAfterLoad(store.retryLoad());
+const goToPreviousPage = () => restoreFocusAfterLoad(store.goToPreviousPage());
+const goToNextPage = () => restoreFocusAfterLoad(store.goToNextPage());
 
 interface RowAction {
   label: string;
@@ -20,7 +59,7 @@ function actionFor(order: Order): RowAction | null {
 <template>
   <section class="orders" aria-labelledby="orders-heading">
     <div class="orders-header">
-      <h2 id="orders-heading">Orders</h2>
+      <h2 id="orders-heading" ref="headingRef" tabindex="-1">Orders</h2>
       <p class="range">{{ store.rangeLabel }}</p>
     </div>
 
@@ -35,7 +74,7 @@ function actionFor(order: Order): RowAction | null {
 
     <div v-if="store.loadState === 'error'" class="load-error" role="alert">
       <p>{{ store.loadError }}</p>
-      <button type="button" @click="store.retryLoad()">Try again</button>
+      <button ref="tryAgainRef" type="button" @click="retryLoad()">Try again</button>
     </div>
 
     <div
@@ -59,8 +98,8 @@ function actionFor(order: Order): RowAction | null {
             <th scope="col">Action</th>
           </tr>
         </thead>
-        <tbody>
-          <tr v-for="order in store.orders" :key="order.id">
+        <tbody ref="tbodyRef">
+          <tr v-for="order in store.orders" :key="order.id" :data-order-id="order.id" tabindex="-1">
             <th scope="row" class="order-id">{{ order.id }}</th>
             <td>{{ order.productName }}</td>
             <td class="numeric">{{ order.quantity.toLocaleString('en-GB') }}</td>
@@ -76,8 +115,9 @@ function actionFor(order: Order): RowAction | null {
               <template v-if="actionFor(order)">
                 <button
                   type="button"
+                  class="row-action"
                   :disabled="store.rowPending[order.id]"
-                  @click="store.changeStatus(order, actionFor(order)!.target)"
+                  @click="changeStatus(order, actionFor(order)!.target)"
                 >
                   {{ store.rowPending[order.id] ? 'Updating…' : actionFor(order)!.label
                   }}<span class="sr-only"> {{ order.id }}</span>
@@ -99,14 +139,14 @@ function actionFor(order: Order): RowAction | null {
       <button
         type="button"
         :disabled="!store.hasPrevious || store.loadState === 'loading'"
-        @click="store.goToPreviousPage()"
+        @click="goToPreviousPage()"
       >
         Previous
       </button>
       <button
         type="button"
         :disabled="!store.hasNext || store.loadState === 'loading'"
-        @click="store.goToNextPage()"
+        @click="goToNextPage()"
       >
         Next
       </button>

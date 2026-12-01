@@ -72,14 +72,15 @@ export const useOrdersStore = defineStore('orders', () => {
     return loadOrders(requestedOffset);
   }
 
-  function goToPreviousPage() {
+  /** Resolves true when the requested page loaded; false when it failed or there is no such page. */
+  function goToPreviousPage(): Promise<boolean> {
     const { offset, limit } = pagination.value;
-    if (hasPrevious.value) void loadOrders(Math.max(0, offset - limit));
+    return hasPrevious.value ? loadOrders(Math.max(0, offset - limit)) : Promise.resolve(false);
   }
 
-  function goToNextPage() {
+  function goToNextPage(): Promise<boolean> {
     const { offset, limit } = pagination.value;
-    if (hasNext.value) void loadOrders(offset + limit);
+    return hasNext.value ? loadOrders(offset + limit) : Promise.resolve(false);
   }
 
   /** Returns true when the order was created. Field errors are exposed through `fieldErrors`. */

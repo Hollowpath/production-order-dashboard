@@ -8,7 +8,7 @@ This log records how AI assistance was used on this project. Prompts are quoted 
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Owner       | Directed the work; declined a bundled smoke-test-and-cleanup command (entry 4); performed the manual browser walkthrough with synthetic data; verified numeric quantity by creating Order 9 with quantity 5. |
 | Codex       | Drafted the prompts below and inspected the actual files; inspected the pagination retry in source.                                                                                                          |
-| Claude Code | Implemented the code, tests, and documentation edits; ran and reported `npm run verify` and HTTP smoke checks. No browser access was available to it.                                                        |
+| Claude Code | Implemented the code, tests, and documentation edits; ran and reported `npm run verify`, HTTP smoke checks, and later Playwright Chromium checks. It could not use the Chrome extension.                     |
 
 The role attributions above are as stated by the owner. Claude Code did not observe Codex's work or the owner's browser checks directly.
 
@@ -24,7 +24,7 @@ The role attributions above are as stated by the owner. Claude Code did not obse
   The link and dates were checked: they appear nowhere else in this log or the README. The rest of the request is preserved as supplied. It still names the role applied for.
 
 - No credentials were present in the material used for this log.
-- Claude Code messages were counted from the conversation: the six messages below, plus the log pass (entry 7), the correction pass (entry 8), the Codex-material pass (entry 9), and the disclosure closeout (entry 10), and the final cleanup addendum (entry 11).
+- Claude Code messages were counted from the conversation: the six messages below, plus the log pass (entry 7), the correction pass (entry 8), the Codex-material pass (entry 9), the disclosure closeout (entry 10), the final cleanup addendum (entry 11), and the three Playwright-related messages (entries 12 to 14).
 
 ## Codex entries
 
@@ -340,11 +340,72 @@ The Codex wording below is quoted exactly as supplied by the owner. Only the pla
 
 **What changed:** the C1 link and dates were redacted and disclosed in Redactions and omissions and in C1; a search found the same details nowhere else in the log or README; entry 10's output was filled in; and the gap notes below were updated.
 
+### 12. Playwright review of the dashboard
+
+**Prompt (exact):**
+
+> Run a focused Chromium Playwright review of the Production Order Dashboard. Use a fresh synthetic SQLite database. Use Playwright if available, or set it up in a disposable directory outside the repo. If setup is blocked, report the blocker and stop.
+>
+> 1. At desktop width, submit with Quantity blank. Verify the inline error, retained product and date, and focus on Quantity. Type 5, create the order, then start and complete it. Reload and verify it still shows Completed.
+> 2. At about 390 px wide, check that form controls fit, keyboard focus is visible, and the table can be scrolled horizontally with the keyboard to reach Due date and Action without scrolling the whole page sideways.
+> 3. With a temporary fixture of more than 50 orders, make the next-page request fail once. Check that the current rows and range stay visible, then click Try again and verify it requests and displays the intended next page.
+>
+> Report pass, fail, or untested for each scenario, plus up to three concrete usability findings with reproduction steps. Label screen-reader behavior untested unless you actually used one. Keep test scripts and screenshots outside the repo, stop only processes you started, and leave source, docs, dependencies, and Git unchanged. Skip the backend suite. Stop after reporting.
+
+**Output excerpt (verbatim):**
+
+> I ran scenarios 1 and 3 against the dashboard in Chromium and both passed. Scenario 2 failed: the page itself scrolls sideways at 390 px.
+
+**What Claude Code ran and reported:** Playwright with Chromium against a fresh synthetic database, with the scripts kept outside the repository. Scenarios 1 (create and status flow) and 3 (failed next-page request, then Try again) passed. Scenario 2 (390 px) failed because the document was 654 px wide in a 390 px viewport, even though the table region itself could be scrolled by keyboard. It reported three findings: the page-level sideways overflow, focus dropping to the page body after a row action or Try again, and a load error that does not name the page that failed. It did not use a screen reader.
+
+**Adopted / changed / verified:** the first two findings led to code changes (entry 13). The third (generic error copy) was deliberately left unchanged, as entry 13's prompt instructs. Screen-reader behavior stayed untested.
+
+### 13. Fix 390 px overflow and row-action focus
+
+**Prompt (exact):**
+
+> Fix the two UI issues from your Playwright report. Reuse your existing scripts and isolated database setup outside the repo.
+>
+> 1. At 390 px, contain horizontal scrolling in the table region. Try giving `.table-scroll` a positioned containing block. Preserve screen-reader-only labels and visible focus. Verify that the document scroll width equals the viewport width, page `scrollX` stays zero, and Tab plus Right Arrow can still reveal Due date and Action. Avoid hiding overflow on the whole page.
+> 2. Keep focus predictable after keyboard actions. After Start order, focus should land on that row’s Complete order button. After Complete order removes the button, move focus to a stable target such as the row or table region. After a successful Try again, focus the refreshed table or its heading. Use real Tab and Enter input in Playwright and verify the final focus target for each action.
+>
+> Leave the generic error copy and backend unchanged. Run the targeted Chromium checks and the project’s lint, typecheck, and formatting checks. Keep Playwright scripts and artifacts outside the repo. Skip the backend suite. Stop before changing docs, committing, or pushing.
+>
+> Report changed relative paths, exact check results, and anything still unverified. Include measured viewport and document widths before and after.
+
+**Output excerpt (verbatim):**
+
+> Both UI issues are fixed and the Chromium checks pass. Format check, lint and typecheck also pass, each with exit 0, and I skipped the backend suite.
+
+**What changed and what was checked:** Claude Code gave `.table-scroll` a positioned containing block, so the screen-reader-only labels no longer widen the page, and it moved focus after row actions and Try again. Chromium checks reported the document width falling from 654 px to 390 px (equal to the viewport), page `scrollX` at zero, Due date and Action reachable by Tab and Right Arrow, and the final focus target as specified for Start order, Complete order, and a successful Try again. It also ran the format check, lint, and typecheck, and skipped the backend suite.
+
+**Adopted / changed / verified:** both reported issues were fixed. The report named a remaining gap that led to entry 14: focus still dropped to the page body after keyboard use of Next and Previous.
+
+### 14. Fix focus after Next and Previous
+
+**Prompt (exact):**
+
+> Fix focus after keyboard activation of Next and Previous. Preserve focus if the user has moved it elsewhere while the request is pending. When focus falls back to the page body, send it to the Orders heading on success or Try again on failure. Preserve the current rows and range when a request fails.
+>
+> Reuse the existing Playwright fixture. Verify with Tab and Enter that Next and Previous move focus to the heading on success, a failed Next moves focus to Try again, and a second failure returns focus to Try again. Run the format, lint, and type checks. Skip the backend suite.
+>
+> Keep the mobile overflow and row-action fixes intact. Leave docs, dependencies, and Git unchanged. Stop and report changed paths, actual results, and any remaining gaps.
+
+**Output excerpt (verbatim):**
+
+> Keyboard activation of Next and Previous now keeps focus predictable, and format, lint and typecheck all pass (exit 0). I skipped the backend suite and left docs, dependencies and Git alone.
+
+**What changed and what was checked:** Claude Code reported that Next and Previous now restore focus only when it fell back to the page body, and that Next, Previous, and Try again all behave consistently. Chromium checks reported: focus on the Orders heading after a successful Next and Previous; focus on Try again after a failed Next and after a failed Previous, with the rows and range unchanged; focus staying on Try again after a second failure; and focus the user had moved to the Product name field during a pending request being preserved. It re-ran its earlier 390 px and row-action checks to show those fixes still held, then ran the format check, lint, and typecheck, and skipped the backend suite. It reported one case it first mis-tested: focus on a table button that disappears when the page changes falls to the heading, which it treated as correct.
+
+**Adopted / changed / verified:** the focus gap from entry 13 was fixed as reported. These are Claude Code's own reported results; the material supplied to this log does not record the owner independently repeating them.
+
 ## Remaining evidence gaps
 
 - The relevant Codex excerpts are included (one planning excerpt in C1, one source-review excerpt in C2). The full Codex replies are not, so the review findings in the entries are the owner's summary, not Codex's own text. The reply to the C1 request (its distillation of the three reference projects and the first Claude Code prompt) is also missing.
 - Whether each Claude report reached Codex as pasted text or as a screenshot is not recorded.
 - The five redacted details (three paths, the assessment link, and the application dates) cannot be recovered or checked from this log; the C1 request is otherwise as supplied.
-- Not verified in a browser: narrow-width keyboard scrolling of the table region, the pagination "Try again" retry, and screen-reader announcements.
-- Not reported as checked in a browser: Previous/Next across multiple pages, and the 409 row-error flow.
+- Claude Code's Playwright Chromium results (entries 12 to 14) are its own reports. The Playwright scripts and test artifacts are not in the repository or this log, so they cannot be re-run from here.
+- Unverified: screen-reader behavior, browsers other than Chromium, mouse use after the focus changes, and the UI's 409 row-error flow.
+- The 56 backend tests (5 unit, 51 integration) are the earlier baseline. The backend suite and production build were not re-run for the later UI fixes.
+- The documentation pass that added entries 12 to 14 is not itself logged.
 - Claude Code's test, verify, and smoke-check results are its own reports; they were not independently re-run for this log.
