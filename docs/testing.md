@@ -24,11 +24,15 @@ Summary and verification limits are in the [README](../README.md#how-it-was-chec
 
 ## Browser tests (`npm run test:e2e`, Playwright + Chromium)
 
-Three tests, each starting from freshly seeded data (see [How the browser tests are isolated](../README.md#running-the-checks)):
+Five tests, each starting from freshly seeded data (see [How the browser tests are isolated](../README.md#running-the-checks)):
 
 - **Sales workflow** (`e2e/sales-workflow.spec.ts`): opens on Unfinished (four orders); saves a draft for Rubber gasket G7 from the item search; issues it; creates its delivery record. Checks that the order leaves Unfinished immediately, the count returns to four, the announcement names `SO-0007` and `DLV-0003`, and focus moves to the page heading. Also checks that a delivery request before issuing and a second one afterwards both return `409`, that All (also after a reload) shows `DLV-0003` on the order, that on-hand stock is unchanged, and that the Production queue is still reachable.
 - **Sales-to-production handoff** (`e2e/workflow-handoff.spec.ts`): Production is the default screen; SO-0003 offers no delivery; the due date is required; the production order is created Pending with product, quantity, and source copied; a repeat and an early delivery return `409`; Production shows "From sales order SO-0003"; start and complete the linked order; then delivery succeeds, the order leaves Unfinished, and All shows the reference with production Completed.
 - **Failed refresh after a successful save** (`e2e/failed-refresh.spec.ts`): completes Order 5 while failing only the list request that follows. The `PATCH` returns 200, the row leaves Open, the count drops from six to five, the completion message and the refresh error both appear, Try again recovers without a second `PATCH`, and All shows the order as Completed. Claude Code earlier reported that this test fails with a clear message when a completed order is left in Open after a failed refresh.
+- **Mobile shell, one test per screen** (`e2e/mobile-shell.spec.ts`, 390 px viewport; Production and Sales). Two regressions are covered:
+  - _Navigation height._ The shell is a grid with `min-height: 100vh`; when a screen was shorter than the viewport (an empty list or a failed load) the spare height stretched the navigation row, to about 300 px on Sales against 57 px normally. The test requires the nav to stay under 70 px with a failed first load, a failed refresh, and an empty list.
+  - _Count behavior._ The count is not shown until the first successful load, so a failed first load shows no count and Try again is visible. After Try again succeeds the count appears. If a later refresh fails (switching to All with the list request blocked), the last loaded rows and count stay on screen with the error. A successful empty response still shows zero. Each step also requires no page-level horizontal overflow.
+  - Limit: I have not run this spec against the old CSS to show that it fails there; the before-fix nav heights come from a scripted measurement, not from this test.
 
 Neither the browser tests nor the scripted checks below are part of `npm run verify`; `npm run typecheck` does cover the test files.
 

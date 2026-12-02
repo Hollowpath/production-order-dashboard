@@ -64,7 +64,7 @@ function actionFor(order: Order): RowAction | null {
   <section class="orders" aria-labelledby="orders-heading">
     <div class="orders-header">
       <h2 id="orders-heading" ref="headingRef" tabindex="-1">Orders</h2>
-      <p class="range">{{ store.rangeLabel }}</p>
+      <p v-if="store.hasLoaded" class="range">{{ store.rangeLabel }}</p>
     </div>
 
     <div class="view-switch" role="group" aria-label="Order view">

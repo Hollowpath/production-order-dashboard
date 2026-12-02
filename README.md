@@ -40,15 +40,15 @@ Other things to try:
 
 ## Running the checks
 
-| Command             | Purpose                                                                  |
-| ------------------- | ------------------------------------------------------------------------ |
-| `npm run verify`    | Format check, lint, typecheck, backend tests, and production build       |
-| `npm run test:e2e`  | Three Chromium browser tests on an isolated stack (not part of `verify`) |
-| `npm test`          | Backend tests only (Vitest + Supertest)                                  |
-| `npm run format`    | Fix formatting (`npm run format:check` only checks)                      |
-| `npm run lint`      | ESLint                                                                   |
-| `npm run typecheck` | `tsc` (server and e2e) and `vue-tsc` (client)                            |
-| `npm run build`     | Compile the server and build the client                                  |
+| Command             | Purpose                                                                 |
+| ------------------- | ----------------------------------------------------------------------- |
+| `npm run verify`    | Format check, lint, typecheck, backend tests, and production build      |
+| `npm run test:e2e`  | Five Chromium browser tests on an isolated stack (not part of `verify`) |
+| `npm test`          | Backend tests only (Vitest + Supertest)                                 |
+| `npm run format`    | Fix formatting (`npm run format:check` only checks)                     |
+| `npm run lint`      | ESLint                                                                  |
+| `npm run typecheck` | `tsc` (server and e2e) and `vue-tsc` (client)                           |
+| `npm run build`     | Compile the server and build the client                                 |
 
 `better-sqlite3` is a native module that normally installs from a prebuilt binary. If none is available for your platform or Node version, `npm install` compiles it with node-gyp, which needs a C++ toolchain (on Windows, Visual Studio Build Tools with the C++ workload, plus Python). Install the toolchain, then run `npm rebuild better-sqlite3`.
 
@@ -78,7 +78,7 @@ The dashboard treats the save as final. When the `PATCH` succeeds, the order lea
 
 ## How it was checked
 
-**Automated.** `npm run verify` and `npm run test:e2e` pass on the current code: 136 backend tests in seven files, and three browser tests (the sales workflow, the sales-to-production handoff, and the failed-refresh workflow). The test inventory is in [docs/testing.md](docs/testing.md).
+**Automated.** `npm run verify` and `npm run test:e2e` pass on the current code: 136 backend tests in seven files, and five Chromium browser tests: the sales workflow, the sales-to-production handoff, the failed-refresh workflow, and two mobile-shell regression tests (one per screen). The mobile-shell tests guard two 390 px problems: the navigation stretching to fill the viewport when a list was empty or failed to load, and a count of "0" showing before any load had succeeded. They check that the nav stays compact, that no count appears until the first successful load, that the last loaded rows and count stay after a later failed refresh, that a successful empty response still shows zero, and that the page does not scroll sideways. The test inventory is in [docs/testing.md](docs/testing.md).
 
 **Manual checks (mine, synthetic data).**
 

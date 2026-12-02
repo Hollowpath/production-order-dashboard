@@ -79,12 +79,12 @@ const quantity = (order: SalesOrder) =>
     <header class="sales-head">
       <div>
         <h1 id="sales-heading" ref="headingRef" tabindex="-1">Sales orders</h1>
-        <p class="muted">{{ store.countLabel }}</p>
+        <p v-if="store.hasLoaded" class="muted">{{ store.countLabel }}</p>
       </div>
       <button type="button" class="button-primary" @click="drawer?.open()">New sales order</button>
     </header>
 
-    <div class="scope-tabs" role="group" aria-label="Sales order filter">
+    <div class="view-switch" role="group" aria-label="Sales order filter">
       <button
         type="button"
         :aria-pressed="store.scope === 'unfinished'"
@@ -211,6 +211,14 @@ const quantity = (order: SalesOrder) =>
         </form>
         <p v-if="store.rowErrors[order.id]" class="field-error so-error" role="alert">
           {{ store.rowErrors[order.id] }}
+          <button
+            v-if="formFor !== order.id"
+            type="button"
+            class="link-button"
+            @click="store.load()"
+          >
+            Refresh list
+          </button>
         </p>
       </li>
     </ul>
