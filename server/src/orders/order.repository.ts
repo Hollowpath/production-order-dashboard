@@ -1,4 +1,5 @@
 import type { Db } from '../db/database.js';
+import { salesOrderNumber } from '../sales/sales.types.js';
 import type { NewOrder, Order, OrderStatus } from './order.types.js';
 
 interface OrderRow {
@@ -9,6 +10,7 @@ interface OrderRow {
   due_date: string;
   created_at: string;
   updated_at: string;
+  source_sales_order_id: number | null;
 }
 
 function toOrder(row: OrderRow): Order {
@@ -20,6 +22,10 @@ function toOrder(row: OrderRow): Order {
     dueDate: row.due_date,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    sourceSalesOrder:
+      row.source_sales_order_id === null
+        ? null
+        : { id: row.source_sales_order_id, number: salesOrderNumber(row.source_sales_order_id) },
   };
 }
 
@@ -76,7 +82,7 @@ export function createOrderRepository(db: Db): OrderRepository {
     findById,
     insert(order) {
       const result = insertOrder.run(order);
-      return { id: Number(result.lastInsertRowid), ...order };
+      return { id: Number(result.lastInsertRowid), ...order, sourceSalesOrder: null };
     },
     updateStatusIfCurrent(id, expected, next, updatedAt) {
       const result = updateStatus.run({ id, expected, next, updatedAt });

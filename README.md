@@ -1,15 +1,23 @@
 # Production Order Dashboard
 
-A dashboard for a shift supervisor to see which production orders still need work, in due-date order, and to move them forward. It is a Vue 3 client and an Express/SQLite API. All data in this repository is synthetic.
+An order desk with two screens, built as a Vue 3 client and an Express/SQLite API. All data in this repository is synthetic.
 
-## The shift supervisor's workflow in Open
+- **Production queue** (the default screen): a shift supervisor sees which production orders still need work, in due-date order, and moves them forward.
+- **Sales orders** (`#/sales`): draft a sales order, issue it, and create a linked delivery record.
 
-Open is the default view. It lists unfinished orders (Pending and In progress), oldest due date first, then by ID.
+The screens are linked for one case. An issued sales order for a **make-to-order** item can create a production order, and its delivery then waits for that work.
 
-- **Spot what is late.** An open order is labelled **Overdue** when its due date is before today and **Due today** when it matches. "Today" is the current calendar date in `Asia/Kuala_Lumpur`. Due dates are compared as calendar dates and never shifted.
-- **Move orders forward.** **Start order** turns a Pending order into In progress, and **Complete order** finishes it. A completed order leaves Open at once, the count updates, and a message confirms the completion.
-- **Add work.** The form takes a product name, a whole-number quantity, and a due date. New orders start as Pending.
-- **Review finished work.** **All** includes completed orders, which never carry an urgency label. Switching between Open and All returns to page one.
+## Demo walkthrough: from sales demand to delivery
+
+A fresh seed includes **SO-0003**, an issued sales order for 40 PCS of Steel shaft S30 (the one make-to-order item). It is waiting for production.
+
+1. **Create the production order.** Open **Sales orders** in the left rail. SO-0003 says "Make to order · no production order yet" and offers no delivery. Choose **Create production order**, enter a due date, and choose **Create**. A Pending production order is created with the product, quantity, and source copied by the server.
+2. **Complete the linked work.** Open **Production queue**. The new order is in Open, labelled "From sales order SO-0003". Choose **Start order**, then **Complete order**.
+3. **Create the delivery.** Return to **Sales orders**. SO-0003 shows its production order as Completed and now offers **Create delivery record**. Choose it: the order leaves Unfinished, the count drops, and the page announces the delivery reference. **All** shows the delivery on SO-0003.
+
+**Rule of this demo: delivery waits for production.** A make-to-order sales order can only get its delivery record after its linked production order is Completed, and the server enforces it. Orders for other items need no production order and can get a delivery record as soon as they are issued.
+
+**Rule of this demo: stock is informational.** On-hand stock is shown at order entry to help the person typing. Saving a draft, issuing, creating a production order, and creating a delivery record never reserve or deduct stock, never mark anything shipped, and never check the quantity against what is on hand.
 
 ## Quick start
 
@@ -17,55 +25,36 @@ Requires Node.js 24 (`package.json` declares `>=24 <25`).
 
 ```bash
 npm install
-npm run seed      # load eight synthetic orders (only if the database is empty)
+npm run seed      # load synthetic production orders, items, and sales orders (each only if empty)
 npm run dev       # API on http://127.0.0.1:3001; dashboard on http://localhost:5173
 ```
 
-Open `http://localhost:5173`.
+Open `http://localhost:5173` for the Production queue, or `http://localhost:5173/#/sales` for Sales orders.
 
-## Demo walkthrough
+A fresh seed gives eight production orders (six open: two Overdue, two Due today, two later), twelve items, and six sales orders. Four sales orders are Unfinished: two drafts, the issued SO-0003 awaiting production, and one issued order that can be delivered now. Two more already have delivery records (`DLV-0001`, `DLV-0002`, under All). Seeding only runs on empty tables and never changes existing data. To start over, point `DATABASE_PATH` at a new file or delete the local database file.
 
-A fresh seed gives Open six orders: two **Overdue**, two **Due today**, and two due later. All adds two completed orders.
+Other things to try:
 
-1. **Find the oldest open order.** It is the first row in Open: Rubber gasket G7, Pending, labelled Overdue.
-2. **Advance it to Completed.** Select **Start order**, then **Complete order**. The order leaves Open and the count drops from six to five.
-3. **Find it again in All.** Select **All**. The order appears among the earliest due dates with the status Completed and no urgency label.
+- **Sales workflow.** **New sales order** opens a side panel: enter a customer, search the catalog (try `gasket`), pick an item, and enter a quantity. The panel shows the item's code, name, unit, and on-hand stock beside the quantity. **Save as Draft**, then **Issue**, then **Create delivery record**. Each order has one line item.
+- **Production queue.** Open lists Pending and In progress orders, oldest due date first. **Overdue** and **Due today** use the calendar date in `Asia/Kuala_Lumpur`. **Start order** and **Complete order** move an order forward, **All** includes completed orders, and the form adds manual orders (which have no sales source).
 
-The sample due dates are set relative to the current date in `Asia/Kuala_Lumpur` when the seed runs, so a fresh seed always includes overdue, due-today, later, and completed orders. Seeding only runs when the database is empty and never changes existing orders. To start over, point `DATABASE_PATH` at a new file or delete the local database file.
+## Running the checks
 
-## Engineering example: a failed refresh after a successful save
-
-Completing an order in Open takes two requests: a `PATCH` that saves the completion, then a `GET` that refreshes the queue. They can fail independently.
-
-The dashboard treats the save as final. When the `PATCH` succeeds, the order leaves the visible queue immediately and the count and range update. The page confirms the completion. If the refresh then fails, it also shows the refresh error with a **Try again** button, which re-requests the failed page without repeating the completion. If the refresh succeeds and the page is now empty, the view moves to the last valid page.
-
-**Why the distinction matters:** a successful save stands even when the list refresh fails. Leaving the order in Open would show a state that contradicts the server, and completing it again would fail, because a completed order is terminal and the API returns `409`.
-
-**What I checked manually.** I used Chrome DevTools to block the Open queue's `GET` request and completed Order 5. It disappeared from Open, the count dropped, and the page confirmed the completion while showing the refresh error. I removed the block and clicked Try again. The error cleared, the order stayed out of Open, and the Network panel showed another list request and no second completion request.
-
-The same failure is covered by a repeatable browser test, `npm run test:e2e` (see Browser regression test).
-
-## Setup details
+| Command             | Purpose                                                                  |
+| ------------------- | ------------------------------------------------------------------------ |
+| `npm run verify`    | Format check, lint, typecheck, backend tests, and production build       |
+| `npm run test:e2e`  | Three Chromium browser tests on an isolated stack (not part of `verify`) |
+| `npm test`          | Backend tests only (Vitest + Supertest)                                  |
+| `npm run format`    | Fix formatting (`npm run format:check` only checks)                      |
+| `npm run lint`      | ESLint                                                                   |
+| `npm run typecheck` | `tsc` (server and e2e) and `vue-tsc` (client)                            |
+| `npm run build`     | Compile the server and build the client                                  |
 
 `better-sqlite3` is a native module that normally installs from a prebuilt binary. If none is available for your platform or Node version, `npm install` compiles it with node-gyp, which needs a C++ toolchain (on Windows, Visual Studio Build Tools with the C++ workload, plus Python). Install the toolchain, then run `npm rebuild better-sqlite3`.
 
-| Command                | Purpose                                                           |
-| ---------------------- | ----------------------------------------------------------------- |
-| `npm run dev`          | Start the API and the Vite dev server together                    |
-| `npm run seed`         | Insert the synthetic orders if the table is empty                 |
-| `npm run verify`       | Format check, lint, typecheck, tests, and production build in one |
-| `npm run format:check` | Prettier check (`npm run format` to fix)                          |
-| `npm run lint`         | ESLint                                                            |
-| `npm run typecheck`    | `tsc` (server) and `vue-tsc` (client)                             |
-| `npm test`             | Backend tests (Vitest + Supertest)                                |
-| `npm run test:e2e`     | Chromium browser test of the failed-refresh workflow (Playwright) |
-| `npm run build`        | Compile the server and build the client                           |
+Configuration (all optional): `PORT` (default `3001`; the API binds to `127.0.0.1` only) and `DATABASE_PATH` (default `server/local-data/orders.sqlite`; `:memory:` is supported). See `.env.example`. The `local-data/` directory is git-ignored.
 
-Configuration (all optional): `PORT` (default `3001`; the API binds to `127.0.0.1` only) and `DATABASE_PATH` (default `server/local-data/orders.sqlite`; `:memory:` is supported). See `.env.example`. The `local-data/` directory is git-ignored. To try the app without touching the default database, point `DATABASE_PATH` at a temporary file before running `npm run seed` and `npm run dev`.
-
-### Browser regression test
-
-`npm run test:e2e` runs one Playwright test in Chromium for the failed-refresh workflow described above. From a fresh clone:
+**Browser tests.** From a fresh clone:
 
 ```bash
 npm install
@@ -73,139 +62,57 @@ npx playwright install chromium   # one-time download of the Chromium build Play
 npm run test:e2e
 ```
 
-On Linux, `npx playwright install --with-deps chromium` also installs the system libraries Chromium needs.
+On Linux, `npx playwright install --with-deps chromium` also installs the system libraries Chromium needs. The command first checks that its dedicated ports are free and fails immediately if they are not, then builds the server and runs the tests. Playwright starts one process containing the compiled API on an in-memory SQLite database (port 4397), the client dev server proxying to it (4398), and a test-only reset hook (4399). The ports are separate from `npm run dev` and can be changed in `e2e/ports.mjs`.
 
-The command first checks that its dedicated ports are free and fails immediately with a message if they are not, then builds the server and runs the test. Playwright starts one process containing the compiled API on a fresh in-memory SQLite database, seeded like the demo, on port 4397, and the client dev server on port 4398 proxying to it. These ports are separate from `npm run dev` (3001 and 5173) and can be changed in `e2e/ports.mjs`.
+**How the browser tests are isolated.** Before every test, a fixture (`e2e/fixtures.ts`) calls the reset hook, which empties the in-memory database and seeds it exactly like the demo. Each spec therefore starts from the same data, does not depend on file order, and can run alone, for example `npx playwright test e2e/workflow-handoff.spec.ts` after `npm run build -w server`.
 
-The test loads Open, completes Order 5 (In progress) while failing only the list request that follows, and checks that the `PATCH` returns 200, the completed row leaves Open, the count drops from six to five, the completion message appears, and the refresh error is shown. Try again then recovers the list without a second `PATCH`, and All shows the order as Completed. The test is not part of `npm run verify`; `npm run typecheck` does cover its files.
+## Engineering example: a failed refresh after a successful save
 
-## API Summary
+Completing an order in Open takes two requests: a `PATCH` that saves the completion, then a `GET` that refreshes the queue. They can fail independently.
 
-All errors use one shape: `{ "error": { "code": "...", "message": "...", "details": [{ "field": "...", "message": "..." }] } }`. `details` appears only for field-level validation failures. Unexpected errors return a generic `INTERNAL_ERROR` message with no stack trace or database detail.
+The dashboard treats the save as final. When the `PATCH` succeeds, the order leaves the visible queue immediately and the count and range update. The page confirms the completion. If the refresh then fails, it also shows the refresh error with a **Try again** button, which re-requests the failed page without repeating the completion. The sales screen treats a delivery the same way: the order leaves Unfinished at once even if the refresh that follows fails.
 
-| Method and path         | Body                                                                                 | Success                                                        | Errors              |
-| ----------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------- | ------------------- |
-| `GET /api/orders`       | Query: `limit` (1–100, default 50), `offset` (≥ 0, default 0), optional `scope=open` | `200 { items: Order[], pagination: { limit, offset, total } }` | `400`               |
-| `POST /api/orders`      | `{ productName, quantity, dueDate }`                                                 | `201` with the created order (status `PENDING`)                | `400`               |
-| `PATCH /api/orders/:id` | `{ status }` (explicit target status)                                                | `200` with the updated order                                   | `400`, `404`, `409` |
+**Why the distinction matters:** a successful save stands even when the list refresh fails. Leaving the order in Open would show a state that contradicts the server, and completing it again would fail, because a completed order is terminal and the API returns `409`.
 
-Order: `{ id, productName, quantity, status, dueDate, urgency, createdAt, updatedAt }`.
+**What I checked manually.** I used Chrome DevTools to block the Open queue's `GET` request and completed Order 5. It disappeared from Open, the count dropped, and the page confirmed the completion while showing the refresh error. I removed the block and clicked Try again. The error cleared, the order stayed out of Open, and the Network panel showed another list request and no second completion request. The same failure is covered by a repeatable browser test (`e2e/failed-refresh.spec.ts`).
 
-- `scope=open` returns only `PENDING` and `IN_PROGRESS` orders. The filter is applied before paging, so `pagination.total` counts open orders only. Without `scope`, all orders are returned. Any other `scope` value returns `400`.
-- `urgency` is derived, not stored: for an open order it is `"overdue"` when `dueDate` is before today and `"due_today"` when it equals today, otherwise `null`. Completed orders are always `null`. Today is the calendar date in `Asia/Kuala_Lumpur`.
-- `productName`: trimmed, 1–120 characters.
-- `quantity`: positive integer.
-- `dueDate`: real calendar date, `YYYY-MM-DD`. Past dates are accepted so overdue work remains representable.
-- Unknown request fields (body or query) are rejected with `400`.
-- Lists are ordered by `dueDate`, then `id`.
-- Only forward transitions are allowed. Skipping, going backwards, repeating, or changing a `COMPLETED` order returns `409`. Request bodies over 10 kB return `413`, and unknown routes return `404`.
+## How it was checked
 
-## Architecture
-
-```
-server/src
-  app.ts              Express app factory (takes a database and optional clock; no globals)
-  index.ts            Process entry point: config -> database -> listen
-  config.ts           Host, port, and database path
-  errors.ts           AppError, 404 handler, JSON error middleware
-  db/                 Connection, migration runner, and schema SQL (db/schema.ts: constraints + indexes)
-  orders/
-    orders.routes     HTTP only: parse input, call the service, set status codes
-    order.schemas     Zod validation (dates, quantity, status, pagination, scope)
-    order.service     Business rules: initial status, transition rules, timestamps, urgency
-    order.repository  All order queries (the only SQL outside the migrations)
-    urgency.ts        Business time zone and the overdue / due-today rule
-  seed.ts             Synthetic orders dated relative to the business date (seed-cli.ts is the runnable wrapper)
-client/src
-  api.ts              Typed fetch wrapper over relative /api URLs; ApiError with field details
-  format.ts           Status and urgency labels, timezone-free due-date formatting
-  stores/orders.ts    Pinia store: view, orders, pagination, load/create/row request state
-  components/         OrderForm.vue (create form), OrderTable.vue (view switch, table, row actions, pager)
-  App.vue, style.css  Page shell and plain CSS
-```
-
-SQL lives in two places: order queries in the repository module (`order.repository.ts`) and schema SQL in the migrations (`db/schema.ts`). Routes and services contain none.
-
-Status changes use a conditional `UPDATE ... WHERE id = ? AND status = ?`, so a concurrent change surfaces as a `409` rather than a lost update.
-
-The client keeps server ordering and pages with the `pagination` metadata the API returns. Creating an order refreshes the current page and confirms the new order's ID even if it falls outside the visible page. Status actions send the explicit target status, block repeat clicks while a request is pending, and show failures beside the affected row with a refresh link. A failed page load keeps the previous page and range on screen, and Try again retries the page that failed.
-
-## Design Note
-
-The interface follows Dieter Rams's emphasis on usefulness and clarity ("as little design as possible"):
-
-- **Readable table first.** The table has the most visual weight; quantities are right-aligned with tabular figures so they compare at a glance, and the due date is shown without time zone conversion.
-- **Restrained action styling.** There is one accent-coloured primary action (Create order). Row actions are plain outlined buttons, and Completed rows have none.
-- **Text-labelled status and urgency.** Every status and urgency is spelled out (Pending, In progress, Completed, Overdue, Due today). The small markers are decoration, so meaning never depends on colour alone.
-
-## Technical Choices
-
-- **TypeScript everywhere**, strict compiler settings, npm workspaces for `client` and `server`.
-- **Express + Zod**: schemas validate bodies and query strings; `strictObject` rejects unknown fields.
-- **SQLite via better-sqlite3**: no infrastructure to run, and a synchronous API keeps the code simple. Constraints (positive quantity, allowed statuses, date format) live in the schema as well as in the API.
-- **Explicit status in PATCH** instead of a toggle, so a stale client cannot silently advance an order twice.
-- **Calendar dates as plain strings** (`YYYY-MM-DD`), displayed without any time zone conversion.
-- **Urgency computed by the API**, so one documented business time zone and one tested rule apply to every client.
-- **Vue 3 + Vite + Pinia**, plain CSS, no UI library, to keep the dependency set small.
-- **Vitest + Supertest** for fast, isolated API tests.
-
-## Assumptions
-
-- A single API instance owns the SQLite file.
-- Dates are calendar dates without time zones. Timestamps are UTC ISO 8601 strings generated by the server.
-- Orders are not edited or deleted after creation; only their status advances.
-- The dashboard uses the API's default page size (50) and does not expose `limit`.
-- Urgency is a label only; there is no priority scoring.
-
-## Testing and verification
-
-**`npm run verify`** runs the format check, lint, typecheck, backend tests, and production build. Claude Code reported it passing with **95 backend tests in five files**:
-
-- 50 integration tests (HTTP API through Supertest against a fresh in-memory SQLite database per test; one uses a temporary file to show persistence across reopening): creation, validation failures, allowed and rejected transitions, 404, pagination and ordering, the safe 500 response, and database constraints.
-- 5 unit tests: the create-order schema rejecting invalid quantities, and the order service rejecting a skipped transition against a fake repository with no write.
-- 12 integration tests for the Open queue: filtering before paging, ordering and totals, backward compatibility without `scope`, invalid `scope` values, and urgency in responses at the Kuala Lumpur business-day boundary.
-- 15 unit tests for the business date and the overdue / due-today rule, including the last and first second of a Kuala Lumpur day and completed orders never being labelled.
-- 13 tests for the seed, run with a fixed clock: the mix of two overdue, two due-today, two later, and two completed orders; open due dates relative to the Kuala Lumpur business date, including across business midnight; the Open queue starting with an overdue Pending order; no future timestamps; deterministic output; and a second seed leaving existing data alone.
-
-**Browser regression test in the repository (`npm run test:e2e`).** One Chromium test of the failed-refresh workflow. Claude Code reported it passing (1 test), and also confirmed it fails with a clear message when a completed order is left in Open after a failed refresh.
-
-**Earlier Chromium runs (Playwright scripts run and reported by Claude Code; not part of this repository).**
-
-- **27 checks** on an isolated stack with a fresh database and exactly 51 open orders: Open is the default; switching between Open and All returns to page one; completing the only order on page two with the keyboard returns the queue to page one with a total of 50, shows the completion message, and moves focus to the Orders heading; and when the refresh after a successful completion fails, the order is already gone from the queue, the count and range stay coherent, the completion is confirmed, and Try again retries the failed page and recovers. All shows the completed order without an urgency label or action.
-- **16 checks** on a freshly seeded demo walkthrough: the six open orders with their labels, completing Rubber gasket G7, finding it in All, and a second seed leaving the data alone.
-- Earlier runs covered the create and status flow, the 390 px layout with Tab and Right Arrow scrolling and no page-level sideways scroll, focus after row actions, and multi-page navigation and retry with focus preservation.
+**Automated.** `npm run verify` and `npm run test:e2e` pass on the current code: 136 backend tests in seven files, and three browser tests (the sales workflow, the sales-to-production handoff, and the failed-refresh workflow). The test inventory is in [docs/testing.md](docs/testing.md).
 
 **Manual checks (mine, synthetic data).**
 
 - I reproduced the failed refresh described above and completed Rubber gasket G7 using only Tab and Enter.
 - Before the Open and All views existed: the seeded list; a blank-quantity submission showing an error while the other inputs were preserved; creation of Order 9 with quantity 5; both status changes; the Completed order still visible after reload; the narrow-width layout; and visible keyboard focus on the table.
 
+**Scripted by Claude Code, not repeated by me.** Earlier Chromium runs of the production queue, and a scripted pass over the sales screen and the handoff at desktop width and 390 px (the due-date form, production reference, and delivery blocker were readable and reachable, with no page-level horizontal overflow; focus after row actions and when the new-order panel closes was checked). Details are in [docs/testing.md](docs/testing.md).
+
 **Not verified:**
 
-- screen-reader behavior, including announcements for loading, empty, error, and success states;
-- browsers other than Chromium;
-- the 409 row-error flow in the UI;
-- the automated Chromium results above have not been independently repeated by me;
-- there are no client unit tests; the repository's only browser test covers the failed-refresh workflow.
+- screen-reader behavior, including announcements for loading, empty, error, and success states, and the sales item picker;
+- browsers other than Chromium, and touch use on a real device (390 px was a Chromium viewport);
+- the 409 row-error flow in the UI, and a failed list refresh after a delivery (implemented, no test);
+- the sales screen's layout, narrow-width behavior, and keyboard flow have not been checked by me by hand;
+- the automated and scripted Chromium results have not been independently repeated by me;
+- there are no client unit tests.
 
-## Scaling and Future Service Separation
-
-None of this is implemented; it describes what would justify each change.
-
-- **Pagination.** Offset pagination is adequate while the list is small. Switching to keyset pagination (continuing from the last `(due_date, id)`) would be justified if offsets reach large values and slow queries, or if users see rows shift or repeat between pages because orders are being added while they page. The `total` count would then also need review.
-- **PostgreSQL.** Order queries live in the repository module and schema SQL in the migrations, so a move is contained to those two places. It would be justified by more than one API instance, many concurrent writers, a need for managed backups, replication or high availability, or reporting queries that compete with day-to-day updates.
-- **A separate service.** Order management could become its own service behind the same HTTP contract if other systems (for example scheduling or ERP integrations) need it, if it must scale or deploy independently of the dashboard, or if different teams come to own it. Until then a single process is simpler to run and reason about.
-
-## Current Limitations
+## Current limitations
 
 - No authentication or authorization.
-- No editing or deletion of orders and no search; the only filter is Open or All.
-- No priority scoring.
+- Sales: one line item per order; no editing, cancelling, or deleting; the customer is free text; no prices, tax, or invoicing. The list shows the newest 50, with no pager or search.
+- A delivery record is only a linked record with a reference: no shipping, stock reservation or deduction, or inventory integration. On-hand stock is static synthetic data.
+- Only one item is make-to-order, with one production order per sales order. There is no bill of materials, material check, capacity planning, or production scheduling, and the due date is typed by hand.
+- Production orders and the item catalog cannot be edited or deleted; production has no search and no priority scoring.
+- The item picker is a search box with a list of buttons, not an ARIA combobox, and shows at most 20 matches.
 - Urgency labels are computed when orders are fetched, so they do not change at midnight in Kuala Lumpur until the list is refreshed.
-- Single-process SQLite; no multi-instance deployment story, and no deployment or hosting configuration.
-- Screen-reader behavior is untested, and only Chromium was exercised (see Testing and verification).
-- No client unit tests, and one browser test (the failed-refresh workflow, `npm run test:e2e`).
+- Single-process SQLite; no multi-instance deployment story and no hosting configuration.
 - Vite serves on `localhost` while the API binds to `127.0.0.1`; the dev proxy targets `127.0.0.1`.
+
+## More documentation
+
+- [docs/api.md](docs/api.md): endpoints, error codes, and how each rule is enforced.
+- [docs/design.md](docs/design.md): architecture, design choices, assumptions, and what would justify scaling changes.
+- [docs/testing.md](docs/testing.md): what each automated test covers, and the earlier scripted runs.
 
 ## AI assistance
 

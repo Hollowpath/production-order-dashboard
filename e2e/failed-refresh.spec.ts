@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // Seeded demo data: Order 5 is "Nylon bushing N15", In progress and due today, so it is in Open.
 test('a successful completion stands when the follow-up list refresh fails', async ({ page }) => {
@@ -30,7 +30,7 @@ test('a successful completion stands when the follow-up list refresh fails', asy
   const refreshError = page.getByRole('alert').filter({ hasText: 'Could not reach the server' });
 
   // Open lists the six unfinished seeded orders, including the In progress one.
-  await page.goto('/');
+  await page.goto('/#/production');
   await expect(range('Showing 1–6 of 6 open orders')).toBeVisible();
   await expect(orderRow.getByText('In progress')).toBeVisible();
 

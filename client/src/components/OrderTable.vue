@@ -120,7 +120,12 @@ function actionFor(order: Order): RowAction | null {
         <tbody ref="tbodyRef">
           <tr v-for="order in store.orders" :key="order.id" :data-order-id="order.id" tabindex="-1">
             <th scope="row" class="order-id">{{ order.id }}</th>
-            <td>{{ order.productName }}</td>
+            <td>
+              {{ order.productName }}
+              <span v-if="order.sourceSalesOrder" class="source-link">
+                From sales order <span class="nowrap">{{ order.sourceSalesOrder.number }}</span>
+              </span>
+            </td>
             <td class="numeric">{{ order.quantity.toLocaleString('en-GB') }}</td>
             <td>
               <span class="status" :class="`status-${order.status.toLowerCase()}`">

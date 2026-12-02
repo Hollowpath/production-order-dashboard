@@ -1,0 +1,75 @@
+# Design notes
+
+## Architecture
+
+```
+server/src
+  app.ts              Express app factory (takes a database and optional clock; no globals)
+  index.ts            Process entry point: config -> database -> listen
+  config.ts           Host, port, and database path
+  errors.ts           AppError, 404 handler, JSON error middleware
+  db/                 Connection, migration runner, and schema SQL (db/schema.ts: constraints + indexes)
+  orders/
+    orders.routes     HTTP only: parse input, call the service, set status codes
+    order.schemas     Zod validation (dates, quantity, status, pagination, scope)
+    order.service     Business rules: initial status, transition rules, timestamps, urgency
+    order.repository  All production-order queries
+    urgency.ts        Business time zone and the overdue / due-today rule
+  sales/              Sales workflow: sales.routes (HTTP), sales.schemas (Zod), sales.service (lifecycle
+                      rules), sales.repository (SQL), sales.types, sales.seed (items and sales orders)
+  seed.ts             Synthetic orders dated relative to the business date (seed-cli.ts is the runnable wrapper)
+client/src
+  api.ts              Typed fetch wrapper over relative /api URLs; ApiError with field details
+  format.ts           Status and urgency labels, timezone-free due-date formatting
+  stores/orders.ts    Pinia store: view, orders, pagination, load/create/row request state
+  stores/sales.ts     Pinia store for sales orders: scope, list, draft save, issue, production, delivery
+  views/              ProductionQueueView.vue, SalesOrdersView.vue
+  components/         OrderForm.vue, OrderTable.vue (production); NewSalesOrderDrawer.vue, ItemPicker.vue (sales)
+  App.vue             Shell with a left rail; the URL hash (#/production, #/sales) picks the screen
+  style.css, sales.css  Plain CSS
+e2e/                  Playwright specs, the test stack (stack.mjs), and the per-spec reseed fixture
+```
+
+SQL lives in two places: queries in the repository modules (`order.repository.ts`, `sales.repository.ts`) and schema SQL in the migrations (`db/schema.ts`). Routes and services contain none.
+
+Status changes use a conditional `UPDATE ... WHERE id = ? AND status = ?`, so a concurrent change surfaces as a `409` rather than a lost update. Delivery and production-order creation use conditional `INSERT ... SELECT` statements for the same reason.
+
+The client keeps server ordering and pages with the `pagination` metadata the API returns. Creating an order refreshes the current page and confirms the new order's ID even if it falls outside the visible page. Status actions send the explicit target status, block repeat clicks while a request is pending, and show failures beside the affected row. A failed page load keeps the previous page and range on screen, and Try again retries the page that failed.
+
+## Design note
+
+The production queue follows Dieter Rams's emphasis on usefulness and clarity ("as little design as possible"):
+
+- **Readable table first.** The table has the most visual weight; quantities are right-aligned with tabular figures so they compare at a glance, and the due date is shown without time zone conversion.
+- **Restrained action styling.** There is one accent-coloured primary action (Create order). Row actions are plain outlined buttons, and Completed rows have none.
+- **Text-labelled status and urgency.** Every status and urgency is spelled out (Pending, In progress, Completed, Overdue, Due today). The small markers are decoration, so meaning never depends on colour alone.
+
+The sales screen has its own layout: a card list where each order shows a Draft, Issued, Delivery progress strip with the delivery reference in place, and a modal side panel for entry (a native `<dialog>`, so it traps focus and closes with Escape).
+
+## Technical choices
+
+- **TypeScript everywhere**, strict compiler settings, npm workspaces for `client` and `server`.
+- **Express + Zod**: schemas validate bodies and query strings; `strictObject` rejects unknown fields.
+- **SQLite via better-sqlite3**: no infrastructure to run, and a synchronous API keeps the code simple. Constraints (positive quantity, allowed statuses, date format, uniqueness of deliveries and production sources) live in the schema as well as in the API.
+- **Explicit status in PATCH** instead of a toggle, so a stale client cannot silently advance an order twice.
+- **Calendar dates as plain strings** (`YYYY-MM-DD`), displayed without any time zone conversion.
+- **Urgency computed by the API**, so one documented business time zone and one tested rule apply to every client.
+- **Vue 3 + Vite + Pinia**, plain CSS, no UI library. Screens switch on the URL hash instead of adding a router dependency.
+- **Vitest + Supertest** for fast, isolated API tests.
+
+## Assumptions
+
+- A single API instance owns the SQLite file.
+- Dates are calendar dates without time zones. Timestamps are UTC ISO 8601 strings generated by the server.
+- Orders are not edited or deleted after creation; only their status advances. The same holds for sales orders.
+- The item catalog is synthetic and read-only: there is no API to change items or their stock.
+- The dashboard uses the API's default page size (50) and does not expose `limit`.
+- Urgency is a label only; there is no priority scoring.
+
+## Scaling and future service separation
+
+None of this is implemented; it describes what would justify each change.
+
+- **Pagination.** Offset pagination is adequate while the list is small. Switching to keyset pagination (continuing from the last `(due_date, id)`) would be justified if offsets reach large values and slow queries, or if users see rows shift or repeat between pages because orders are being added while they page. The `total` count would then also need review.
+- **PostgreSQL.** Queries live in the repository modules and schema SQL in the migrations, so a move is contained to those places. It would be justified by more than one API instance, many concurrent writers, a need for managed backups, replication or high availability, or reporting queries that compete with day-to-day updates.
+- **A separate service.** Order management could become its own service behind the same HTTP contract if other systems (for example scheduling or ERP integrations) need it, if it must scale or deploy independently of the dashboard, or if different teams come to own it. Until then a single process is simpler to run and reason about.

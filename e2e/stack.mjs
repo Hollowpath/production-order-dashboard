@@ -5,7 +5,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vue from '@vitejs/plugin-vue';
 import { createServer } from 'vite';
-import { API_PORT as apiPort, WEB_PORT as webPort, assertPortsFree } from './ports.mjs';
+import http from 'node:http';
+import {
+  API_PORT as apiPort,
+  RESET_PORT as resetPort,
+  WEB_PORT as webPort,
+  assertPortsFree,
+} from './ports.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -22,12 +28,26 @@ try {
 
 let server;
 let db;
+let seedFresh;
+let resetServer;
 try {
   const { createApp } = await import('../server/dist/app.js');
   const { openDatabase } = await import('../server/dist/db/database.js');
   const { seedIfEmpty } = await import('../server/dist/seed.js');
+  const { seedSalesIfEmpty } = await import('../server/dist/sales/sales.seed.js');
   db = openDatabase(':memory:');
-  seedIfEmpty(db);
+  // Empties every table and restarts the id counters, then seeds exactly like the demo. Each spec
+  // calls this first (e2e/fixtures.ts), so specs never see each other's data or depend on order.
+  seedFresh = () => {
+    db.transaction(() => {
+      for (const table of ['deliveries', 'orders', 'sales_orders', 'items', 'sqlite_sequence']) {
+        db.exec(`DELETE FROM ${table}`);
+      }
+    })();
+    seedIfEmpty(db);
+    seedSalesIfEmpty(db);
+  };
+  seedFresh();
   server = await new Promise((resolve, reject) => {
     const listening = createApp(db).listen(apiPort, '127.0.0.1', () => resolve(listening));
     listening.once('error', reject);
@@ -37,6 +57,19 @@ try {
     `could not start the API (${error.message}). Build it first with "npm run build -w @order-dashboard/server".`,
   );
 }
+
+resetServer = http.createServer((req, res) => {
+  if (req.method === 'POST' && req.url === '/reset') {
+    seedFresh();
+    res.writeHead(204).end();
+  } else {
+    res.writeHead(404).end();
+  }
+});
+await new Promise((resolve, reject) => {
+  resetServer.once('error', reject);
+  resetServer.listen(resetPort, '127.0.0.1', resolve);
+});
 
 const vite = await createServer({
   root: path.join(root, 'client'),
@@ -55,6 +88,7 @@ console.log(`E2E stack ready: client http://127.0.0.1:${webPort}, API http://127
 
 async function shutdown() {
   await vite.close();
+  await new Promise((resolve) => resetServer.close(resolve));
   await new Promise((resolve) => server.close(resolve));
   db.close();
   process.exit(0);

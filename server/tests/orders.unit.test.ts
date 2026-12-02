@@ -46,6 +46,7 @@ describe('order service', () => {
       dueDate: '2026-06-30',
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-01T00:00:00.000Z',
+      sourceSalesOrder: null,
     };
     const { repository, writes } = fakeRepository(pending);
     const service = createOrderService(repository);

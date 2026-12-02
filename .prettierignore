@@ -5,3 +5,7 @@ local-data
 package-lock.json
 test-results
 playwright-report
+
+# Local tooling and research folders (kept untracked)
+.serena
+stuff

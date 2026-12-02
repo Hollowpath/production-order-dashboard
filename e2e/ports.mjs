@@ -3,6 +3,8 @@ import net from 'node:net';
 // Dedicated ports for the browser test stack, so it never collides with `npm run dev` (3001 / 5173).
 export const API_PORT = 4397;
 export const WEB_PORT = 4398;
+// Test-only hook that reseeds the in-memory database between specs (see e2e/stack.mjs).
+export const RESET_PORT = 4399;
 
 function assertPortFree(port, label) {
   return new Promise((resolve, reject) => {
@@ -24,4 +26,5 @@ function assertPortFree(port, label) {
 export async function assertPortsFree() {
   await assertPortFree(API_PORT, 'API');
   await assertPortFree(WEB_PORT, 'client');
+  await assertPortFree(RESET_PORT, 'reset');
 }

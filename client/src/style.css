@@ -188,6 +188,17 @@ button:disabled {
   font-weight: 600;
 }
 
+/* Link from a production order back to its source sales order */
+.source-link .nowrap {
+  white-space: nowrap;
+}
+
+.source-link {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
 /* Orders */
 .orders-header {
   display: flex;

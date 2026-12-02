@@ -9,9 +9,11 @@ export interface Order {
   dueDate: string;
   createdAt: string;
   updatedAt: string;
+  /** The sales order this production order was created from; null for manually created orders. */
+  sourceSalesOrder: { id: number; number: string } | null;
 }
 
-export type NewOrder = Omit<Order, 'id'>;
+export type NewOrder = Omit<Order, 'id' | 'sourceSalesOrder'>;
 
 /** Forward-only lifecycle: each status maps to the single status it may move to. */
 export const NEXT_STATUS: Record<OrderStatus, OrderStatus | null> = {

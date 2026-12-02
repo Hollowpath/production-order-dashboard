@@ -20,3 +20,6 @@ local-data/
 
 # Local research material (not published)
 /stuff/
+
+# Local editor tooling
+/.serena/
