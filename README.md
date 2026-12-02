@@ -43,7 +43,7 @@ The dashboard treats the save as final. When the `PATCH` succeeds, the order lea
 
 **What I checked manually.** I used Chrome DevTools to block the Open queue's `GET` request and completed Order 5. It disappeared from Open, the count dropped, and the page confirmed the completion while showing the refresh error. I removed the block and clicked Try again. The error cleared, the order stayed out of Open, and the Network panel showed another list request and no second completion request.
 
-The same failure is covered by an automated Chromium run (see Testing and verification).
+The same failure is covered by a repeatable browser test, `npm run test:e2e` (see Browser regression test).
 
 ## Setup details
 
@@ -58,9 +58,26 @@ The same failure is covered by an automated Chromium run (see Testing and verifi
 | `npm run lint`         | ESLint                                                            |
 | `npm run typecheck`    | `tsc` (server) and `vue-tsc` (client)                             |
 | `npm test`             | Backend tests (Vitest + Supertest)                                |
+| `npm run test:e2e`     | Chromium browser test of the failed-refresh workflow (Playwright) |
 | `npm run build`        | Compile the server and build the client                           |
 
 Configuration (all optional): `PORT` (default `3001`; the API binds to `127.0.0.1` only) and `DATABASE_PATH` (default `server/local-data/orders.sqlite`; `:memory:` is supported). See `.env.example`. The `local-data/` directory is git-ignored. To try the app without touching the default database, point `DATABASE_PATH` at a temporary file before running `npm run seed` and `npm run dev`.
+
+### Browser regression test
+
+`npm run test:e2e` runs one Playwright test in Chromium for the failed-refresh workflow described above. From a fresh clone:
+
+```bash
+npm install
+npx playwright install chromium   # one-time download of the Chromium build Playwright uses
+npm run test:e2e
+```
+
+On Linux, `npx playwright install --with-deps chromium` also installs the system libraries Chromium needs.
+
+The command first checks that its dedicated ports are free and fails immediately with a message if they are not, then builds the server and runs the test. Playwright starts one process containing the compiled API on a fresh in-memory SQLite database, seeded like the demo, on port 4397, and the client dev server on port 4398 proxying to it. These ports are separate from `npm run dev` (3001 and 5173) and can be changed in `e2e/ports.mjs`.
+
+The test loads Open, completes Order 5 (In progress) while failing only the list request that follows, and checks that the `PATCH` returns 200, the completed row leaves Open, the count drops from six to five, the completion message appears, and the refresh error is shown. Try again then recovers the list without a second `PATCH`, and All shows the order as Completed. The test is not part of `npm run verify`; `npm run typecheck` does cover its files.
 
 ## API Summary
 
@@ -150,7 +167,9 @@ The interface follows Dieter Rams's emphasis on usefulness and clarity ("as litt
 - 15 unit tests for the business date and the overdue / due-today rule, including the last and first second of a Kuala Lumpur day and completed orders never being labelled.
 - 13 tests for the seed, run with a fixed clock: the mix of two overdue, two due-today, two later, and two completed orders; open due dates relative to the Kuala Lumpur business date, including across business midnight; the Open queue starting with an overdue Pending order; no future timestamps; deterministic output; and a second seed leaving existing data alone.
 
-**Automated Chromium runs (Playwright, run and reported by Claude Code).** The scripts are not part of this repository.
+**Browser regression test in the repository (`npm run test:e2e`).** One Chromium test of the failed-refresh workflow. Claude Code reported it passing (1 test), and also confirmed it fails with a clear message when a completed order is left in Open after a failed refresh.
+
+**Earlier Chromium runs (Playwright scripts run and reported by Claude Code; not part of this repository).**
 
 - **27 checks** on an isolated stack with a fresh database and exactly 51 open orders: Open is the default; switching between Open and All returns to page one; completing the only order on page two with the keyboard returns the queue to page one with a total of 50, shows the completion message, and moves focus to the Orders heading; and when the refresh after a successful completion fails, the order is already gone from the queue, the count and range stay coherent, the completion is confirmed, and Try again retries the failed page and recovers. All shows the completed order without an urgency label or action.
 - **16 checks** on a freshly seeded demo walkthrough: the six open orders with their labels, completing Rubber gasket G7, finding it in All, and a second seed leaving the data alone.
@@ -167,7 +186,7 @@ The interface follows Dieter Rams's emphasis on usefulness and clarity ("as litt
 - browsers other than Chromium;
 - the 409 row-error flow in the UI;
 - the automated Chromium results above have not been independently repeated by me;
-- there are no automated client tests in the repository.
+- there are no client unit tests; the repository's only browser test covers the failed-refresh workflow.
 
 ## Scaling and Future Service Separation
 
@@ -185,7 +204,7 @@ None of this is implemented; it describes what would justify each change.
 - Urgency labels are computed when orders are fetched, so they do not change at midnight in Kuala Lumpur until the list is refreshed.
 - Single-process SQLite; no multi-instance deployment story, and no deployment or hosting configuration.
 - Screen-reader behavior is untested, and only Chromium was exercised (see Testing and verification).
-- No automated client tests in the repository.
+- No client unit tests, and one browser test (the failed-refresh workflow, `npm run test:e2e`).
 - Vite serves on `localhost` while the API binds to `127.0.0.1`; the dev proxy targets `127.0.0.1`.
 
 ## AI assistance

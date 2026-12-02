@@ -3,3 +3,5 @@ dist
 coverage
 local-data
 package-lock.json
+test-results
+playwright-report
