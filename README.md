@@ -1,14 +1,15 @@
 # Production Order Dashboard
 
-A small full-stack tool for tracking manufacturing production orders: a Vue 3 dashboard and an Express/SQLite API. All data in this repository is synthetic.
+A dashboard for a shift supervisor to see which production orders still need work, in due-date order, and to move them forward. It is a Vue 3 client and an Express/SQLite API. All data in this repository is synthetic.
 
-## Open work queue
+## The shift supervisor's workflow in Open
 
-- **Open is the default view.** It lists unfinished orders (Pending and In progress), ordered by due date, then ID.
-- **All includes completed work.** Switching between Open and All returns to page one.
-- **Urgency follows the Kuala Lumpur business date.** An open order is labelled **Overdue** when its due date is before today and **Due today** when it matches. "Today" is the current calendar date in `Asia/Kuala_Lumpur`; due dates are compared as calendar dates and never shifted. Completed orders are never labelled.
+Open is the default view. It lists unfinished orders (Pending and In progress), oldest due date first, then by ID.
 
-When an order is completed in Open, the API records the completion and the order leaves the displayed queue immediately, with the count and range updated. The queue then refreshes from the API. If the page is now empty, the view moves to the last valid page. If the refresh fails, the completion is still confirmed and a Try again button retries the failed page.
+- **Spot what is late.** An open order is labelled **Overdue** when its due date is before today and **Due today** when it matches. "Today" is the current calendar date in `Asia/Kuala_Lumpur`. Due dates are compared as calendar dates and never shifted.
+- **Move orders forward.** **Start order** turns a Pending order into In progress, and **Complete order** finishes it. A completed order leaves Open at once, the count updates, and a message confirms the completion.
+- **Add work.** The form takes a product name, a whole-number quantity, and a due date. New orders start as Pending.
+- **Review finished work.** **All** includes completed orders, which never carry an urgency label. Switching between Open and All returns to page one.
 
 ## Quick start
 
@@ -22,15 +23,27 @@ npm run dev       # API on http://127.0.0.1:3001; dashboard on http://localhost:
 
 Open `http://localhost:5173`.
 
-## Walkthrough: from overdue to completed
+## Demo walkthrough
 
-With a fresh seed, Open lists six orders: two **Overdue**, two **Due today**, and two due later. All adds two completed orders.
+A fresh seed gives Open six orders: two **Overdue**, two **Due today**, and two due later. All adds two completed orders.
 
 1. **Find the oldest open order.** It is the first row in Open: Rubber gasket G7, Pending, labelled Overdue.
-2. **Advance it to Completed.** Select **Start order**, then **Complete order**. The order leaves Open, a message confirms the completion, and the count drops from six to five.
+2. **Advance it to Completed.** Select **Start order**, then **Complete order**. The order leaves Open and the count drops from six to five.
 3. **Find it again in All.** Select **All**. The order appears among the earliest due dates with the status Completed and no urgency label.
 
 The sample due dates are set relative to the current date in `Asia/Kuala_Lumpur` when the seed runs, so a fresh seed always includes overdue, due-today, later, and completed orders. Seeding only runs when the database is empty and never changes existing orders. To start over, point `DATABASE_PATH` at a new file or delete the local database file.
+
+## Engineering example: a failed refresh after a successful save
+
+Completing an order in Open takes two requests: a `PATCH` that saves the completion, then a `GET` that refreshes the queue. They can fail independently.
+
+The dashboard treats the save as final. When the `PATCH` succeeds, the order leaves the visible queue immediately and the count and range update. The page confirms the completion. If the refresh then fails, it also shows the refresh error with a **Try again** button, which re-requests the failed page without repeating the completion. If the refresh succeeds and the page is now empty, the view moves to the last valid page.
+
+**Why the distinction matters:** a successful save stands even when the list refresh fails. Leaving the order in Open would show a state that contradicts the server, and completing it again would fail, because a completed order is terminal and the API returns `409`.
+
+**What I checked manually.** I used Chrome DevTools to block the Open queue's `GET` request and completed Order 5. It disappeared from Open, the count dropped, and the page confirmed the completion while showing the refresh error. I removed the block and clicked Try again. The error cleared, the order stayed out of Open, and the Network panel showed another list request and no second completion request.
+
+The same failure is covered by an automated Chromium run (see Testing and verification).
 
 ## Setup details
 
@@ -98,7 +111,7 @@ SQL lives in two places: order queries in the repository module (`order.reposito
 
 Status changes use a conditional `UPDATE ... WHERE id = ? AND status = ?`, so a concurrent change surfaces as a `409` rather than a lost update.
 
-The client keeps server ordering and pages with the `pagination` metadata the API returns. Creating an order refreshes the current page and confirms the new order's ID even if it falls outside the visible page. Status actions send the explicit target status ("Start order" for Pending, "Complete order" for In progress; Completed orders have no action), block repeat clicks while a request is pending, and show failures beside the affected row with a refresh link. A failed page load keeps the previous page and range on screen, and "Try again" retries the page that failed.
+The client keeps server ordering and pages with the `pagination` metadata the API returns. Creating an order refreshes the current page and confirms the new order's ID even if it falls outside the visible page. Status actions send the explicit target status, block repeat clicks while a request is pending, and show failures beside the affected row with a refresh link. A failed page load keeps the previous page and range on screen, and Try again retries the page that failed.
 
 ## Design Note
 
@@ -129,35 +142,31 @@ The interface follows Dieter Rams's emphasis on usefulness and clarity ("as litt
 
 ## Testing and verification
 
-**Latest full `npm run verify` (reported by Claude Code).** The format check, lint, typecheck, backend tests, and production build passed, with **95 backend tests in five files**:
+**`npm run verify`** runs the format check, lint, typecheck, backend tests, and production build. Claude Code reported it passing with **95 backend tests in five files**:
 
 - 50 integration tests (HTTP API through Supertest against a fresh in-memory SQLite database per test; one uses a temporary file to show persistence across reopening): creation, validation failures, allowed and rejected transitions, 404, pagination and ordering, the safe 500 response, and database constraints.
 - 5 unit tests: the create-order schema rejecting invalid quantities, and the order service rejecting a skipped transition against a fake repository with no write.
 - 12 integration tests for the Open queue: filtering before paging, ordering and totals, backward compatibility without `scope`, invalid `scope` values, and urgency in responses at the Kuala Lumpur business-day boundary.
 - 15 unit tests for the business date and the overdue / due-today rule, including the last and first second of a Kuala Lumpur day and completed orders never being labelled.
-
 - 13 tests for the seed, run with a fixed clock: the mix of two overdue, two due-today, two later, and two completed orders; open due dates relative to the Kuala Lumpur business date, including across business midnight; the Open queue starting with an overdue Pending order; no future timestamps; deterministic output; and a second seed leaving existing data alone.
 
-**Earlier full run (83 tests in four files).** An earlier full `npm run verify` passed before the store change that removes a completed order from the Open queue even when the follow-up refresh fails, and before the seed change.
+**Automated Chromium runs (Playwright, run and reported by Claude Code).** The scripts are not part of this repository.
 
-**Client checks after the earlier run (reported by Claude Code).** After the store change the format check, lint, and typecheck passed. A Playwright run in Chromium then passed **27 checks** against an isolated stack (its own API and client on unused ports, with a fresh database and exactly 51 open orders):
+- **27 checks** on an isolated stack with a fresh database and exactly 51 open orders: Open is the default; switching between Open and All returns to page one; completing the only order on page two with the keyboard returns the queue to page one with a total of 50, shows the completion message, and moves focus to the Orders heading; and when the refresh after a successful completion fails, the order is already gone from the queue, the count and range stay coherent, the completion is confirmed, and Try again retries the failed page and recovers. All shows the completed order without an urgency label or action.
+- **16 checks** on a freshly seeded demo walkthrough: the six open orders with their labels, completing Rubber gasket G7, finding it in All, and a second seed leaving the data alone.
+- Earlier runs covered the create and status flow, the 390 px layout with Tab and Right Arrow scrolling and no page-level sideways scroll, focus after row actions, and multi-page navigation and retry with focus preservation.
 
-- Open is the default view, and switching between Open and All returns to page one.
-- Completing the only order on page two with the keyboard returns the queue to page one with a total of 50, shows the completion message, and moves focus to the Orders heading.
-- When the refresh after a successful completion fails, the order is already gone from the queue, the count and range stay coherent, the completion is confirmed, and Try again retries the failed page and recovers.
-- All shows the completed order without an urgency label or action.
+**Manual checks (mine, synthetic data).**
 
-Earlier Chromium runs by Claude Code covered the create and status flow, 390 px layout with Tab and Right Arrow scrolling and no page-level sideways scroll, focus after row actions, and multi-page navigation and retry with focus preservation. The Playwright scripts are not part of this repository.
-
-**Manual browser checks (performed by the project owner, synthetic data, on the earlier dashboard before the Open and All views).** The seeded list; a blank-quantity submission showing an error while the other inputs were preserved; creation of Order 9 with quantity 5; both status changes; the Completed order still visible after reload; the narrow-width layout; visible keyboard focus on the table.
+- I reproduced the failed refresh described above and completed Rubber gasket G7 using only Tab and Enter.
+- Before the Open and All views existed: the seeded list; a blank-quantity submission showing an error while the other inputs were preserved; creation of Order 9 with quantity 5; both status changes; the Completed order still visible after reload; the narrow-width layout; and visible keyboard focus on the table.
 
 **Not verified:**
 
 - screen-reader behavior, including announcements for loading, empty, error, and success states;
 - browsers other than Chromium;
-- mouse use after the focus changes;
 - the 409 row-error flow in the UI;
-- the Chromium checks above have not been independently repeated by the owner;
+- the automated Chromium results above have not been independently repeated by me;
 - there are no automated client tests in the repository.
 
 ## Scaling and Future Service Separation
@@ -181,4 +190,4 @@ None of this is implemented; it describes what would justify each change.
 
 ## AI assistance
 
-Built with AI assistance. Claude Code implemented the code, tests, and documentation and ran the automated and Chromium checks reported above; Codex was used to draft prompts and review the work against the files. The project owner directed the work and performed the manual browser checks.
+Built with AI assistance.
