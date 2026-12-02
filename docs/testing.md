@@ -24,7 +24,7 @@ Summary and verification limits are in the [README](../README.md#how-it-was-chec
 
 ## Browser tests (`npm run test:e2e`, Playwright + Chromium)
 
-Five tests, each starting from freshly seeded data (see [How the browser tests are isolated](../README.md#running-the-checks)):
+Five tests, each starting from freshly seeded data (see [Running the browser tests](#running-the-browser-tests)):
 
 - **Sales workflow** (`e2e/sales-workflow.spec.ts`): opens on Unfinished (four orders); saves a draft for Rubber gasket G7 from the item search; issues it; creates its delivery record. Checks that the order leaves Unfinished immediately, the count returns to four, the announcement names `SO-0007` and `DLV-0003`, and focus moves to the page heading. Also checks that a delivery request before issuing and a second one afterwards both return `409`, that All (also after a reload) shows `DLV-0003` on the order, that on-hand stock is unchanged, and that the Production queue is still reachable.
 - **Sales-to-production handoff** (`e2e/workflow-handoff.spec.ts`): Production is the default screen; SO-0003 offers no delivery; the due date is required; the production order is created Pending with product, quantity, and source copied; a repeat and an early delivery return `409`; Production shows "From sales order SO-0003"; start and complete the linked order; then delivery succeeds, the order leaves Unfinished, and All shows the reference with production Completed.
@@ -35,6 +35,22 @@ Five tests, each starting from freshly seeded data (see [How the browser tests a
   - Limit: I have not run this spec against the old CSS to show that it fails there; the before-fix nav heights come from a scripted measurement, not from this test.
 
 Neither the browser tests nor the scripted checks below are part of `npm run verify`; `npm run typecheck` does cover the test files.
+
+## Running the browser tests
+
+From a fresh clone:
+
+```bash
+npm install
+npx playwright install chromium   # one-time download of the Chromium build Playwright uses
+npm run test:e2e
+```
+
+On Linux, `npx playwright install --with-deps chromium` also installs the system libraries Chromium needs.
+
+The command first checks that its dedicated ports are free and fails immediately if they are not, then builds the server and runs the tests. Playwright starts one process containing the compiled API on an in-memory SQLite database (port 4397), the client dev server proxying to it (4398), and a test-only reset hook (4399). The ports are separate from `npm run dev` and can be changed in `e2e/ports.mjs`.
+
+**How the tests are isolated.** Before every test, a fixture (`e2e/fixtures.ts`) calls the reset hook, which empties the in-memory database and seeds it exactly like the demo. Each spec therefore starts from the same data, does not depend on file order, and can run alone, for example `npx playwright test e2e/workflow-handoff.spec.ts` after `npm run build -w server`.
 
 ## Earlier Chromium runs (scripts run and reported by Claude Code; not in this repository)
 
