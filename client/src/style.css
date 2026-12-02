@@ -208,6 +208,52 @@ button:disabled {
   font-size: 0.875rem;
 }
 
+/* Open / All switch: a plain two-button group; the selected view is filled and also announced. */
+.view-switch {
+  display: inline-flex;
+  margin-bottom: 0.5rem;
+}
+
+.view-switch button {
+  min-width: 5rem;
+  border-radius: 0;
+}
+
+.view-switch button:first-child {
+  border-radius: 4px 0 0 4px;
+}
+
+.view-switch button:last-child {
+  margin-left: -1px;
+  border-radius: 0 4px 4px 0;
+}
+
+.view-switch button[aria-pressed='true'] {
+  background: var(--text);
+  color: var(--surface);
+  font-weight: 600;
+}
+
+/* Text-labelled urgency beside the due date; never colour alone. */
+.urgency {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0 0.4rem;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.urgency-overdue {
+  color: var(--error);
+}
+
+.urgency-due_today {
+  color: var(--text);
+}
+
 .state {
   min-height: 1.5rem;
   color: var(--muted);

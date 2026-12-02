@@ -12,8 +12,8 @@ export function createOrdersRouter(service: OrderService): Router {
   const router = Router();
 
   router.get('/', (req, res) => {
-    const { limit, offset } = parseOrThrow(listQuerySchema, req.query);
-    res.status(200).json(service.list(limit, offset));
+    const { limit, offset, scope } = parseOrThrow(listQuerySchema, req.query);
+    res.status(200).json(service.list(limit, offset, scope));
   });
 
   router.post('/', (req, res) => {

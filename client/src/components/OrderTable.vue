@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue';
-import type { Order, OrderStatus } from '../api';
-import { formatDueDate, STATUS_LABELS } from '../format';
+import type { Order, OrderStatus, OrderView } from '../api';
+import { formatDueDate, STATUS_LABELS, URGENCY_LABELS } from '../format';
 import { useOrdersStore } from '../stores/orders';
 
 const store = useOrdersStore();
@@ -17,16 +17,20 @@ function focusWasDropped(within?: Element | null): boolean {
 }
 
 /**
- * Keep keyboard focus predictable: return it to the row's action button, or to the row itself
- * when the order has no further action.
+ * Keep keyboard focus predictable after a status action, but only if it was dropped (the clicked
+ * button was disabled or removed). Focus the user moved elsewhere is left alone. It returns to the
+ * row's next action button, or to the row itself when there is none. If the row left the list
+ * (a completed order leaving the Open queue), it goes to the Orders heading.
  */
 async function changeStatus(order: Order, target: OrderStatus) {
   await store.changeStatus(order, target);
   await nextTick();
   const row = tbodyRef.value?.querySelector<HTMLElement>(`tr[data-order-id="${order.id}"]`);
-  if (!row || !focusWasDropped(row)) return;
-  (row.querySelector<HTMLElement>('button.row-action') ?? row).focus();
+  if (!focusWasDropped(row)) return;
+  (row ? (row.querySelector<HTMLElement>('button.row-action') ?? row) : headingRef.value)?.focus();
 }
+
+const switchView = (next: OrderView) => store.setView(next);
 
 /**
  * After a page request settles, restore focus only if it fell back to the page body (the clicked
@@ -63,12 +67,25 @@ function actionFor(order: Order): RowAction | null {
       <p class="range">{{ store.rangeLabel }}</p>
     </div>
 
+    <div class="view-switch" role="group" aria-label="Order view">
+      <button type="button" :aria-pressed="store.view === 'open'" @click="switchView('open')">
+        Open
+      </button>
+      <button type="button" :aria-pressed="store.view === 'all'" @click="switchView('all')">
+        All
+      </button>
+    </div>
+
     <div class="state" role="status">
       <template v-if="store.loadState === 'loading'">
         {{ store.hasLoaded ? 'Refreshing orders…' : 'Loading orders…' }}
       </template>
       <template v-else-if="store.loadState === 'ready' && store.orders.length === 0">
-        No production orders yet. Create the first one above.
+        {{
+          store.view === 'open'
+            ? 'No open orders. Everything is complete, or create a new order above.'
+            : 'No production orders yet. Create the first one above.'
+        }}
       </template>
     </div>
 
@@ -86,7 +103,9 @@ function actionFor(order: Order): RowAction | null {
     >
       <table :aria-busy="store.loadState === 'loading'">
         <caption class="sr-only">
-          Production orders, sorted by due date
+          {{
+            store.view === 'open' ? 'Open production orders' : 'All production orders'
+          }}, sorted by due date
         </caption>
         <thead>
           <tr>
@@ -110,6 +129,9 @@ function actionFor(order: Order): RowAction | null {
             </td>
             <td>
               <time :datetime="order.dueDate">{{ formatDueDate(order.dueDate) }}</time>
+              <span v-if="order.urgency" class="urgency" :class="`urgency-${order.urgency}`">
+                {{ URGENCY_LABELS[order.urgency] }}
+              </span>
             </td>
             <td class="action">
               <template v-if="actionFor(order)">

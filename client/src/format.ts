@@ -1,4 +1,9 @@
-import type { OrderStatus } from './api';
+import type { OrderStatus, Urgency } from './api';
+
+export const URGENCY_LABELS: Record<Urgency, string> = {
+  overdue: 'Overdue',
+  due_today: 'Due today',
+};
 
 export const STATUS_LABELS: Record<OrderStatus, string> = {
   PENDING: 'Pending',

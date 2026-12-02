@@ -1,5 +1,5 @@
 {
-  "name": "sudu-production-order-dashboard",
+  "name": "production-order-dashboard",
   "version": "0.1.0",
   "private": true,
   "type": "module",

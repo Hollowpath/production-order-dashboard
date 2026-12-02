@@ -1,6 +1,7 @@
 import { AppError } from '../errors.js';
-import type { OrderRepository } from './order.repository.js';
+import type { ListScope, OrderRepository } from './order.repository.js';
 import { NEXT_STATUS, type Order, type OrderStatus } from './order.types.js';
+import { businessDate, urgencyFor, type Urgency } from './urgency.js';
 
 export interface CreateOrderInput {
   productName: string;
@@ -8,27 +9,41 @@ export interface CreateOrderInput {
   dueDate: string;
 }
 
+/** An order as returned by the API: the stored fields plus the derived urgency label. */
+export type OrderView = Order & { urgency: Urgency | null };
+
 export function createOrderService(
   repository: OrderRepository,
   now: () => Date = () => new Date(),
 ) {
+  const withUrgency = (order: Order, today = businessDate(now())): OrderView => ({
+    ...order,
+    urgency: urgencyFor(order, today),
+  });
+
   return {
-    list(limit: number, offset: number) {
-      const { items, total } = repository.list(limit, offset);
-      return { items, pagination: { limit, offset, total } };
+    list(limit: number, offset: number, scope?: ListScope) {
+      const { items, total } = repository.list(limit, offset, scope);
+      const today = businessDate(now());
+      return {
+        items: items.map((order) => withUrgency(order, today)),
+        pagination: { limit, offset, total },
+      };
     },
 
-    create(input: CreateOrderInput): Order {
+    create(input: CreateOrderInput): OrderView {
       const timestamp = now().toISOString();
-      return repository.insert({
-        ...input,
-        status: 'PENDING',
-        createdAt: timestamp,
-        updatedAt: timestamp,
-      });
+      return withUrgency(
+        repository.insert({
+          ...input,
+          status: 'PENDING',
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        }),
+      );
     },
 
-    transition(id: number, target: OrderStatus): Order {
+    transition(id: number, target: OrderStatus): OrderView {
       const order = repository.findById(id);
       if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', `Order ${id} was not found.`);
 
@@ -48,7 +63,7 @@ export function createOrderService(
       if (!updated) {
         throw new AppError(409, 'STATUS_CONFLICT', 'Order status changed concurrently; retry.');
       }
-      return updated;
+      return withUrgency(updated);
     },
   };
 }

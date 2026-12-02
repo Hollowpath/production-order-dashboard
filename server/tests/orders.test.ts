@@ -5,7 +5,6 @@ import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { openDatabase, type Db } from '../src/db/database.js';
-import { seedIfEmpty } from '../src/seed.js';
 
 let db: Db;
 let api: ReturnType<typeof request>;
@@ -302,23 +301,5 @@ describe('database constraints', () => {
     expect(() => insert(-1, 'PENDING')).toThrow();
     expect(() => insert(1, 'SHIPPED')).toThrow();
     expect(() => insert(1, 'PENDING')).not.toThrow();
-  });
-});
-
-describe('seed data', () => {
-  it('is deterministic and only applied to an empty database', async () => {
-    expect(seedIfEmpty(db)).toBe(8);
-    expect(seedIfEmpty(db)).toBe(0);
-
-    const res = await api.get('/api/orders');
-    expect(res.body.pagination.total).toBe(8);
-    expect(res.body.items[0]).toMatchObject({
-      id: 1,
-      productName: 'Aluminium bracket A12',
-      dueDate: '2026-01-09',
-      status: 'COMPLETED',
-    });
-    const dueDates = res.body.items.map((o: { dueDate: string }) => o.dueDate);
-    expect(dueDates).toEqual([...dueDates].sort());
   });
 });

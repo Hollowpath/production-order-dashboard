@@ -58,6 +58,8 @@ export const listQuerySchema = z.strictObject({
     .max(MAX_LIMIT, `limit must be at most ${MAX_LIMIT}.`)
     .default(DEFAULT_LIMIT),
   offset: integerQuery('offset').min(0, 'offset must be 0 or greater.').default(0),
+  // Omitted: all orders (unchanged behavior). "open": Pending and In progress only.
+  scope: z.enum(['open'], { error: 'scope must be "open" when provided.' }).optional(),
 });
 
 export function parseOrThrow<T>(schema: z.ZodType<T>, input: unknown, root = '(request)'): T {

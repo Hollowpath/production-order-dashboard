@@ -1,11 +1,17 @@
 export type OrderStatus = 'PENDING' | 'IN_PROGRESS' | 'COMPLETED';
 
+/** Derived by the API from the due date and the business date; null when there is none. */
+export type Urgency = 'overdue' | 'due_today';
+
+export type OrderView = 'open' | 'all';
+
 export interface Order {
   id: number;
   productName: string;
   quantity: number;
   status: OrderStatus;
   dueDate: string;
+  urgency: Urgency | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -71,8 +77,9 @@ async function request<T>(path: string, init?: { method: string; body: unknown }
   return body as T;
 }
 
-export function listOrders(offset: number): Promise<OrderPage> {
-  return request<OrderPage>(`/api/orders?offset=${offset}`);
+export function listOrders(offset: number, view: OrderView): Promise<OrderPage> {
+  const scope = view === 'open' ? '&scope=open' : '';
+  return request<OrderPage>(`/api/orders?offset=${offset}${scope}`);
 }
 
 export function createOrder(input: NewOrderInput): Promise<Order> {

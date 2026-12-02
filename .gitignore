@@ -15,3 +15,6 @@ local-data/
 .idea/
 *.tsbuildinfo
 .DS_Store
+
+# Local research material (not published)
+/stuff/
