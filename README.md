@@ -58,7 +58,7 @@ Completing an order in Open takes two requests: a `PATCH` that saves the complet
 
 ## How it was checked
 
-- **Automated.** The last full runs of `npm run verify` and `npm run test:e2e` passed: 136 backend tests and five Chromium browser tests. The browser suite is Chromium-only and does not cover the stale-order `409` in the UI. What each test covers is in the [testing guide](docs/testing.md).
+- **Automated.** The last full runs of `npm run verify` and `npm run test:e2e` passed: 136 backend tests and five Chromium browser tests. Claude Code re-ran both on 18 December 2026 at commit `746970e`, with the same results ([engineering readiness](docs/engineering-readiness.md#verification-evidence)). The browser suite is Chromium-only and does not cover the stale-order `409` in the UI. What each test covers is in the [testing guide](docs/testing.md).
 - **Mine, by hand.** The DevTools check above. On the first version of the list, before the Open and All views existed, I also checked the seeded list, a blank-quantity error that kept the other inputs, creating an order, both status changes, the order persisting after reload, the narrow layout, and visible keyboard focus on the table.
 - **Mine, by hand, in Firefox (an earlier check).** I reproduced the stale-order `409` using two tabs. **Refresh orders** sent a `GET` that returned `200`, cleared the error, and showed the current In progress status, without sending another `PATCH`.
 - **Scripted by Claude Code, not repeated by me.** Chromium scripts over the production queue, the sales screen, the handoff, and the 390 px layouts and error states. They are described in the testing guide.
@@ -100,7 +100,14 @@ These are my own observations. I do not know the hiring team's reasoning.
 - [docs/api.md](docs/api.md): endpoints, error codes, and how each rule is enforced.
 - [docs/design.md](docs/design.md): architecture, design choices, assumptions, and what would justify scaling changes.
 - [docs/testing.md](docs/testing.md): what each automated test covers, how to run the browser tests, and the scripted runs.
+- [docs/engineering-readiness.md](docs/engineering-readiness.md): scope, verification evidence, architectural limitations, and controls deliberately not built.
+- [docs/third-party-notices.md](docs/third-party-notices.md): dependency licence review and when a notice would be required.
+- [SECURITY.md](SECURITY.md): supported version and how to report a vulnerability.
 
 ## AI assistance
 
 Built with AI assistance.
+
+## License
+
+[MIT](LICENSE).

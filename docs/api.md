@@ -4,6 +4,21 @@ All data is synthetic. The API binds to `127.0.0.1` only.
 
 All errors use one shape: `{ "error": { "code": "...", "message": "...", "details": [{ "field": "...", "message": "..." }] } }`. `details` appears only for field-level validation failures. Unexpected errors return a generic `INTERNAL_ERROR` message with no stack trace or database detail. Unknown request fields (body or query) are rejected with `400`. Request bodies over 10 kB return `413`, and unknown routes return `404`.
 
+### Error codes
+
+| Status | `error.code`                      | When                                                                             |
+| ------ | --------------------------------- | -------------------------------------------------------------------------------- |
+| `400`  | `VALIDATION_ERROR`                | A body, query, or id failed validation; `details` names each field               |
+| `400`  | `INVALID_JSON`                    | The request body is not valid JSON                                               |
+| `404`  | `ORDER_NOT_FOUND`                 | No production order has that id                                                  |
+| `404`  | `SALES_ORDER_NOT_FOUND`           | No sales order has that id                                                       |
+| `404`  | `NOT_FOUND`                       | Unknown route                                                                    |
+| `409`  | `INVALID_STATUS_TRANSITION`       | A production status change that is not the next step, or issuing an issued order |
+| `409`  | `STATUS_CONFLICT`                 | The record changed between the check and the write; retry                        |
+| `409`  | (see [Conflicts](#conflicts-409)) | The sales-to-production and delivery rules                                       |
+| `413`  | `PAYLOAD_TOO_LARGE`               | The request body is over 10 kB                                                   |
+| `500`  | `INTERNAL_ERROR`                  | Unexpected error, with a generic message                                         |
+
 ## Production orders
 
 | Method and path         | Body                                                                                 | Success                                                        | Errors              |
